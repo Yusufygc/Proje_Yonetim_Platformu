@@ -21,12 +21,12 @@ Rectangle {
         return "transparent";
     }
     border.width: 1
-    border.color: voiceBtnRoot.isActive ? "#EF4444" : themeBridge.border
+    border.color: voiceBtnRoot.isActive ? themeBridge.danger : themeBridge.border
 
     AppIcon {
         name: "mic"
         size: 16
-        color: voiceBtnRoot.isActive ? "#EF4444" : themeBridge.textSecondary
+        color: voiceBtnRoot.isActive ? themeBridge.danger : themeBridge.textSecondary
         anchors.centerIn: parent
     }
 

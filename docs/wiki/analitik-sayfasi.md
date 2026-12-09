@@ -7,7 +7,7 @@
 |---|---|---|
 | KPI kartları (`KpiCard`) | `kpis` haritası | Tamamlanan, oran, seri, **ortalama süre**, en iyi dönem |
 | Zaman içinde tamamlananlar (`TimeSeriesChart`) | `timeSeries` | Haftalık etiket `40.Hafta` |
-| Açılan ve tamamlanan (`FlowChart`) | `flowSeries` | İki çizgi; "Net birikim" = açılan − biten. Çizgiler ayrışıyorsa iş birikiyor |
+| Açılan ve tamamlanan (`FlowChart`) | `flowSeries` | İki çizgi; "Net kazanç" = biten − açılan (pozitif yeşil: yeni işten fazlası bitmiş; negatif uyarı renginde: iş birikiyor) |
 | Aktivite ısı haritası (`ActivityHeatmap`) | `heatmap` | Son 12 hafta, sütun = hafta, satır = pazartesi-pazar; kare koyuluğu = o gün biten görev; üstüne gelince tarih ve sayı |
 | Görev durumları (`StatusDonut`) | `statusDistribution` | Altı durum, ortada toplam |
 | Öncelik / Proje dağılımı | `priorityDistribution`, `projectDistribution` | Dönemde biten görevler |

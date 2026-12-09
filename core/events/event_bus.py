@@ -78,33 +78,34 @@ class EventBus:
             logger.debug("EventBus: '%s' olayı için abone bulunamadı.", event_name)
             return
 
-        dead: list[Any] = []
         # Yayın sırasında subscribe/unsubscribe olabilir; kopya üzerinde gezilir.
-        for entry in list(entries):
-            handler = self._resolve(entry)
-            if handler is None:
-                dead.append(entry)
-                continue
-            try:
-                handler(**kwargs)
-            except RuntimeError as exc:
-                # PySide6: C++ tarafı silinmiş nesneye çağrı. Abonelik düşürülür,
-                # uygulama çökmesi engellenir.
-                logger.warning(
-                    "EventBus: '%s' aboneliği ölü Qt nesnesine işaret ediyor, kaldırıldı (%s).",
-                    event_name,
-                    exc,
-                )
-                dead.append(entry)
-            except Exception:
-                logger.exception(
-                    "EventBus: '%s' olayı işlenirken hata oluştu (handler=%s).",
-                    event_name,
-                    getattr(handler, "__qualname__", repr(handler)),
-                )
-
+        dead = [entry for entry in list(entries) if not self._deliver(event_name, entry, kwargs)]
         if dead:
             self._subscribers[event_name] = [e for e in entries if e not in dead]
+
+    def _deliver(self, event_name: str, entry: Any, payload: dict[str, Any]) -> bool:
+        """Olayı tek aboneye iletir; abonelik ölüyse (kaldırılmalıysa) False döner."""
+        handler = self._resolve(entry)
+        if handler is None:
+            return False
+        try:
+            handler(**payload)
+        except RuntimeError as exc:
+            # PySide6: C++ tarafı silinmiş nesneye çağrı. Abonelik düşürülür,
+            # uygulama çökmesi engellenir.
+            logger.warning(
+                "EventBus: '%s' aboneliği ölü Qt nesnesine işaret ediyor, kaldırıldı (%s).",
+                event_name,
+                exc,
+            )
+            return False
+        except Exception:  # noqa: BLE001 - bir abonenin hatası diğer abonelere iletimi durdurmamalı
+            logger.exception(
+                "EventBus: '%s' olayı işlenirken hata oluştu (handler=%s).",
+                event_name,
+                getattr(handler, "__qualname__", repr(handler)),
+            )
+        return True
 
     @staticmethod
     def _resolve(entry: Any) -> Callable[..., None] | None:

@@ -43,15 +43,15 @@ _LEGACY_THEME_MAP: dict[str, str] = {
 
 def _migrate_legacy_theme_slots(prefs: PreferenceManager) -> None:
     """Eski/silinen tema adlarını yeni paket karşılıklarına kalıcı olarak çevirir."""
-    dark_slot = prefs.load_dark_slot()
+    dark_slot = prefs.theme.load_dark_slot()
     if dark_slot in _LEGACY_THEME_MAP:
-        prefs.save_dark_slot(_LEGACY_THEME_MAP[dark_slot])
-    light_slot = prefs.load_light_slot()
+        prefs.theme.save_dark_slot(_LEGACY_THEME_MAP[dark_slot])
+    light_slot = prefs.theme.load_light_slot()
     if light_slot in _LEGACY_THEME_MAP:
-        prefs.save_light_slot(_LEGACY_THEME_MAP[light_slot])
-    active_theme = prefs.load_theme()
+        prefs.theme.save_light_slot(_LEGACY_THEME_MAP[light_slot])
+    active_theme = prefs.theme.load_theme()
     if active_theme in _LEGACY_THEME_MAP:
-        prefs.save_theme(_LEGACY_THEME_MAP[active_theme])
+        prefs.theme.save_theme(_LEGACY_THEME_MAP[active_theme])
 
 
 class DIContainer:
@@ -102,9 +102,17 @@ class DIContainer:
         self._db.run_migrations()
 
         self._prefs = PreferenceManager.instance()
-        _migrate_legacy_theme_slots(self._prefs)
+        self._init_ui_managers(self._prefs)
+        self._event_bus = EventBus.instance()
+
+        self._initialized = True
+        logger.info("DI Container başarıyla kuruldu.")
+
+    def _init_ui_managers(self, prefs: PreferenceManager) -> None:
+        """Tema, yazı tipi, ikon ve dil yöneticilerini kurar; kayıtlı tercihleri UI'dan ÖNCE uygular."""
+        _migrate_legacy_theme_slots(prefs)
         self._theme = ThemeManager.instance(config.THEMES_DIR)
-        saved_theme = self._prefs.load_theme()
+        saved_theme = prefs.theme.load_theme()
         if saved_theme != self._theme.current_theme:
             self._theme.switch_theme(saved_theme)
 
@@ -113,13 +121,9 @@ class DIContainer:
         self._strings = StringManager.instance(config.RESOURCES_DIR / "locales")
         # Kayıtlı dil tercihi UI kurulmadan ÖNCE uygulanır; tüm tr() çağrıları
         # doğru sözlükle çözülür (tema kalıcılığıyla aynı desen).
-        saved_language = self._prefs.load_language()
+        saved_language = prefs.load_language()
         if saved_language != self._strings.current_language:
             self._strings.set_language(saved_language)
-        self._event_bus = EventBus.instance()
-
-        self._initialized = True
-        logger.info("DI Container başarıyla kuruldu.")
 
     def run_deferred_startup_tasks(self) -> None:
         """window.show() sonrası çalıştırılacak; UI'ı bloke etmez."""

@@ -108,12 +108,16 @@ class IdeaDialogViewModel(QObject):
                 ("priority", "MEDIUM"), ("notes", ""), ("source_link", ""),
             )
         }
-        if self._mode == "edit" and self._idea_id != 0:
-            self._controller.update_idea(self._idea_id, title=title, **fields)
-            self._event_bus.publish("toast.show", message="Fikir güncellendi", type_="success")  # l10n: data
+        is_edit = self._mode == "edit" and self._idea_id != 0
+        if is_edit:
+            saved = self._controller.update_idea(self._idea_id, title=title, **fields)
         else:
-            self._controller.create_idea(title=title, **fields)
-            self._event_bus.publish("toast.show", message="Fikir oluşturuldu", type_="success")  # l10n: data
+            saved = self._controller.create_idea(title=title, **fields)
+        # Hata toast'ı controller sinyalinden gelir; diyalog açık kalır ki girilenler kaybolmasın.
+        if not saved:
+            return
+        message = "Fikir güncellendi" if is_edit else "Fikir oluşturuldu"  # l10n: data
+        self._event_bus.publish("toast.show", message=message, type_="success")
         self.closeDialog()
 
     # ── Yardımcılar ─────────────────────────────────────────────────────────

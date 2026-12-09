@@ -256,7 +256,7 @@
   "analytics_panel_flow_title": "Açılan ve Tamamlanan Görevler",
   "analytics_flow_created": "Açılan",
   "analytics_flow_completed": "Tamamlanan",
-  "analytics_flow_net": "Net birikim",
+  "analytics_flow_gain": "Net kazanç",
   "analytics_panel_heatmap_title": "Aktivite (Son 12 Hafta)",
   "analytics_heatmap_less": "Az",
   "analytics_heatmap_more": "Çok",
@@ -265,5 +265,6 @@
   "analytics_wd_fri": "Cum",
   "analytics_panel_status_title": "Görev Durumları",
   "analytics_status_total": "Toplam",
-  "task_checklist_toggle_tip": "Checklist maddelerini aç/kapat"
+  "task_checklist_toggle_tip": "Checklist maddelerini aç/kapat",
+  "resource_open_rejected": "Bu kaynak açılamadı: adres geçersiz, bulunamadı veya güvenli değil."
 }

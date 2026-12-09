@@ -32,16 +32,17 @@ def compute_relative_move(
         return None
 
     if position == "into":
-        children = [t for t in tasks if t.parent_task_id == target.id and t.id != dragged_id]
-        return target.id, len(children)
-
+        return target.id, len([t for t in tasks if t.parent_task_id == target.id and t.id != dragged_id])
     if position in ("before", "after"):
-        new_parent_id = target.parent_task_id
-        siblings = sorted(
-            [t for t in tasks if t.parent_task_id == new_parent_id and t.id != dragged_id],
-            key=lambda item: (item.order_index, item.id),
-        )
-        target_idx = next((i for i, t in enumerate(siblings) if t.id == target_id), len(siblings))
-        return new_parent_id, (target_idx if position == "before" else target_idx + 1)
-
+        return _move_beside(tasks, dragged_id, target, after=position == "after")
     return None
+
+
+def _move_beside(tasks: list[Task], dragged_id: int, target: Task, *, after: bool) -> tuple[int | None, int]:
+    """Hedefin kardeşi olarak yerleştirir: hedefle aynı üst görevde, hedefin önünde veya arkasında."""
+    siblings = sorted(
+        [t for t in tasks if t.parent_task_id == target.parent_task_id and t.id != dragged_id],
+        key=lambda item: (item.order_index, item.id),
+    )
+    target_idx = next((i for i, t in enumerate(siblings) if t.id == target.id), len(siblings))
+    return target.parent_task_id, (target_idx + 1 if after else target_idx)

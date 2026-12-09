@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from core.workers.worker import Worker
 from domain.models.memo import Memo
 from services.memo_service import MemoService
@@ -37,36 +38,28 @@ class MemoController(QObject):
         worker.signals.error.connect(_on_error)
         worker.start()
 
-    def create(self, title: str, body: str = "", drawing_data: str | None = None) -> None:
-        try:
-            memo = self._service.create(title, body, drawing_data)
-            self.memo_created.emit(memo)
-        except Exception as exc:
-            logger.error("Memo oluşturulamadı: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Not oluşturulurken hata oluştu.", fallback=False)
+    def create(self, title: str, body: str = "", drawing_data: str | None = None) -> bool:
+        memo = self._service.create(title, body, drawing_data)
+        self.memo_created.emit(memo)
+        return True
 
-    def update(self, memo_id: int, **kwargs: Any) -> None:
-        try:
-            memo = self._service.update(memo_id, **kwargs)
-            self.memo_updated.emit(memo)
-        except Exception as exc:
-            logger.error("Memo güncellenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Not güncellenirken hata oluştu.", fallback=False)
+    def update(self, memo_id: int, **kwargs: Any) -> bool:
+        memo = self._service.update(memo_id, **kwargs)
+        self.memo_updated.emit(memo)
+        return True
 
-    def delete(self, memo_id: int) -> None:
-        try:
-            self._service.delete(memo_id)
-            self.memo_deleted.emit(memo_id)
-        except Exception as exc:
-            logger.error("Memo silinemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Not silinirken hata oluştu.", fallback=False)
+    def delete(self, memo_id: int) -> bool:
+        self._service.delete(memo_id)
+        self.memo_deleted.emit(memo_id)
+        return True
 
     def get_sync(self, memo_id: int) -> Optional[Memo]:
         return self._service.get_by_id_optional(memo_id)
 
-    def reorder(self, ordered_ids: list[int]) -> None:
-        try:
-            self._service.reorder(ordered_ids)
-        except Exception as exc:
-            logger.error("Memolar yeniden siralanamadi: %s", exc)
-            self.error_occurred.emit("Memolar sıralanırken hata oluştu.")
+    @reports_errors("Notlar sıralanırken hata oluştu.", fallback=False)
+    def reorder(self, ordered_ids: list[int]) -> bool:
+        self._service.reorder(ordered_ids)
+        return True

@@ -6,6 +6,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from core.events.event_bus import EventBus
 from core.workers.worker import Worker
 from domain.dtos.forms import IdeaCreateDTO, IdeaUpdateDTO
@@ -43,57 +44,41 @@ class IdeaController(QObject):
         worker.signals.error.connect(_on_error)
         worker.start()
 
-    def create_idea(self, title: str, **kwargs: Any) -> None:
-        try:
-            dto = IdeaCreateDTO(title=title, values=kwargs)
-            idea = self._service.create_idea(dto.title, **dto.values)
-            self.idea_created.emit(idea)
-            self._event_bus.publish("idea.created", idea_id=idea.id, idea=idea)
-        except ValueError as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Idea could not be created: %s", exc)
-            self.error_occurred.emit("Fikir olusturulurken beklenmeyen bir hata olustu.")
+    @reports_errors("Fikir oluşturulurken beklenmeyen bir hata oluştu.", fallback=False)
+    def create_idea(self, title: str, **kwargs: Any) -> bool:
+        dto = IdeaCreateDTO(title=title, values=kwargs)
+        idea = self._service.create_idea(dto.title, **dto.values)
+        self.idea_created.emit(idea)
+        self._event_bus.publish("idea.created", idea_id=idea.id, idea=idea)
+        return True
 
-    def update_idea(self, idea_id: int, **kwargs: Any) -> None:
-        try:
-            dto = IdeaUpdateDTO(values=kwargs)
-            idea = self._service.update_idea(idea_id, **dto.values)
-            self.idea_updated.emit(idea)
-            self._event_bus.publish("idea.updated", idea_id=idea.id, idea=idea)
-        except ValueError as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Idea could not be updated: %s", exc)
-            self.error_occurred.emit("Fikir guncellenirken beklenmeyen bir hata olustu.")
+    @reports_errors("Fikir güncellenirken beklenmeyen bir hata oluştu.", fallback=False)
+    def update_idea(self, idea_id: int, **kwargs: Any) -> bool:
+        dto = IdeaUpdateDTO(values=kwargs)
+        idea = self._service.update_idea(idea_id, **dto.values)
+        self.idea_updated.emit(idea)
+        self._event_bus.publish("idea.updated", idea_id=idea.id, idea=idea)
+        return True
 
-    def delete_idea(self, idea_id: int) -> None:
-        try:
-            self._service.delete_idea(idea_id)
-            self.idea_deleted.emit(idea_id)
-            self._event_bus.publish("idea.deleted", idea_id=idea_id)
-        except Exception as exc:
-            logger.error("Idea could not be deleted: %s", exc)
-            self.error_occurred.emit("Fikir silinirken hata olustu.")
+    @reports_errors("Fikir silinirken hata oluştu.", fallback=False)
+    def delete_idea(self, idea_id: int) -> bool:
+        self._service.delete_idea(idea_id)
+        self.idea_deleted.emit(idea_id)
+        self._event_bus.publish("idea.deleted", idea_id=idea_id)
+        return True
 
-    def convert_to_project(self, idea_id: int, **project_overrides: Any) -> None:
-        try:
-            project_id = self._service.convert_idea_to_project(idea_id, project_overrides or None)
-            self.idea_converted.emit(idea_id, project_id)
-            self._event_bus.publish("idea.converted", idea_id=idea_id, project_id=project_id)
-        except ValueError as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Idea could not be converted: %s", exc)
-            self.error_occurred.emit("Fikir projeye donusturulurken hata olustu.")
+    @reports_errors("Fikir projeye dönüştürülürken hata oluştu.", fallback=False)
+    def convert_to_project(self, idea_id: int, **project_overrides: Any) -> bool:
+        project_id = self._service.convert_idea_to_project(idea_id, project_overrides or None)
+        self.idea_converted.emit(idea_id, project_id)
+        self._event_bus.publish("idea.converted", idea_id=idea_id, project_id=project_id)
+        return True
 
     def get_idea_sync(self, idea_id: int) -> Idea | None:
         return self._service.get_idea(idea_id)
 
-    def reorder(self, ordered_ids: list[int]) -> None:
-        try:
-            self._service.reorder(ordered_ids)
-            self._event_bus.publish("idea.reordered", ordered_ids=ordered_ids)
-        except Exception as exc:
-            logger.error("Ideas could not be reordered: %s", exc)
-            self.error_occurred.emit("Fikirler sıralanırken hata oluştu.")
+    @reports_errors("Fikirler sıralanırken hata oluştu.", fallback=False)
+    def reorder(self, ordered_ids: list[int]) -> bool:
+        self._service.reorder(ordered_ids)
+        self._event_bus.publish("idea.reordered", ordered_ids=ordered_ids)
+        return True

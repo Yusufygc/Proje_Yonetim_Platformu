@@ -22,31 +22,32 @@ def run_alembic_migrations(engine: Engine, database_url: str) -> None:
     """Run Alembic migrations, bridging existing schema_migrations databases once."""
     if _is_memory_database(database_url):
         logger.info("In-memory SQLite detected; using legacy metadata runner for tests.")
-        run_legacy_migrations(engine)
-        _stamp_head_on_engine(engine)
+        _run_legacy_and_stamp(engine)
         return
 
     try:
         from alembic import command
     except ImportError:
         logger.warning("Alembic is not installed; falling back to legacy migration runner.")
-        run_legacy_migrations(engine)
-        _stamp_head_on_engine(engine)
+        _run_legacy_and_stamp(engine)
         return
 
     cfg = _build_alembic_config(database_url)
     inspector = inspect(engine)
-    has_alembic = inspector.has_table("alembic_version")
-    has_legacy = inspector.has_table("schema_migrations")
-
-    if has_legacy and not has_alembic:
-        logger.info("Legacy schema_migrations database detected; validating before Alembic stamp.")
-        run_legacy_migrations(engine)
-        _assert_integrity(engine)
-        command.stamp(cfg, "head")
+    has_legacy_only = inspector.has_table("schema_migrations") and not inspector.has_table("alembic_version")
+    if not has_legacy_only:
+        command.upgrade(cfg, "head")
         return
 
-    command.upgrade(cfg, "head")
+    logger.info("Legacy schema_migrations database detected; validating before Alembic stamp.")
+    run_legacy_migrations(engine)
+    _assert_integrity(engine)
+    command.stamp(cfg, "head")
+
+
+def _run_legacy_and_stamp(engine: Engine) -> None:
+    run_legacy_migrations(engine)
+    _stamp_head_on_engine(engine)
 
 
 def _build_alembic_config(database_url: str) -> "Config":

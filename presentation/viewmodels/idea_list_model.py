@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import (
@@ -69,29 +70,8 @@ class IdeaListModel(QAbstractListModel):
         return self._extract_role_data(idea, role)
 
     def _extract_role_data(self, idea: Idea, role: int) -> Any:
-        if role == self.IdRole:
-            return idea.id
-        if role == self.TitleRole:
-            return idea.title
-        if role == self.ProblemRole:
-            return idea.problem or ""
-        if role == self.SolutionRole:
-            return idea.solution or ""
-        if role == self.TargetUserRole:
-            return idea.target_user or ""
-        if role == self.StatusRole:
-            return idea.status
-        if role == self.PriorityRole:
-            return idea.priority
-        if role == self.NotesRole:
-            return idea.notes or ""
-        if role == self.SourceLinkRole:
-            return idea.source_link or ""
-        if role == self.SortOrderRole:
-            return idea.sort_order
-        if role == self.ConvertedProjectIdRole:
-            return idea.converted_project_id or 0
-        return None
+        extractor = _ROLE_EXTRACTORS.get(role)
+        return extractor(idea) if extractor is not None else None
 
     def set_ideas(self, ideas: list[Idea]) -> None:
         self._all_ideas = list(ideas)
@@ -126,3 +106,19 @@ class IdeaListModel(QAbstractListModel):
         if self._status_filter != "ALL" and idea.status != self._status_filter:
             return False
         return True
+
+
+# Rol → alan çıkarıcı tablosu: yeni rol eklemek tek satırdır, if zinciri büyümez.
+_ROLE_EXTRACTORS: dict[int, Callable[[Idea], Any]] = {
+    IdeaListModel.IdRole: lambda i: i.id,
+    IdeaListModel.TitleRole: lambda i: i.title,
+    IdeaListModel.ProblemRole: lambda i: i.problem or "",
+    IdeaListModel.SolutionRole: lambda i: i.solution or "",
+    IdeaListModel.TargetUserRole: lambda i: i.target_user or "",
+    IdeaListModel.StatusRole: lambda i: i.status,
+    IdeaListModel.PriorityRole: lambda i: i.priority,
+    IdeaListModel.NotesRole: lambda i: i.notes or "",
+    IdeaListModel.SourceLinkRole: lambda i: i.source_link or "",
+    IdeaListModel.SortOrderRole: lambda i: i.sort_order,
+    IdeaListModel.ConvertedProjectIdRole: lambda i: i.converted_project_id or 0,
+}

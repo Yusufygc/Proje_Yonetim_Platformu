@@ -59,6 +59,11 @@ class ProjectRepository(BaseRepository[Project]):
             )
             return list(sess.scalars(stmt).all())
 
+    def slug_exists(self, slug: str) -> bool:
+        """Slug herhangi bir projede (arşivlenenler dahil) kullanılıyor mu."""
+        with self._db.session() as sess:
+            return sess.scalar(select(Project.id).where(Project.slug == slug).limit(1)) is not None
+
     def set_archived(self, project_id: int, archived: bool) -> None:
         with self._db.session() as sess:
             project = sess.get(Project, project_id)

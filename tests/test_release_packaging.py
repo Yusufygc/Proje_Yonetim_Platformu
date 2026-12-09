@@ -198,3 +198,20 @@ def test_lock_file_pins_direct_and_transitive_build_dependencies() -> None:
             assert pins[norm(name)] == ver.strip(), f"{name} sürümü kilitle uyumsuz"
     for transitive in ("shiboken6", "pyinstaller-hooks-contrib", "urllib3", "pyside6"):
         assert transitive in pins, f"geçişli bağımlılık kilitli olmalı: {transitive}"
+
+
+def test_pyproject_version_follows_single_source_and_dev_tools_are_separate() -> None:
+    from setuptools.config.pyprojecttoml import read_configuration
+
+    cfg = read_configuration(str(ROOT / "pyproject.toml"), expand=True)
+    assert cfg["project"]["version"] == version.__version__
+    runtime = " ".join(cfg["project"]["dependencies"]).lower()
+    for dev_only in ("pytest", "mypy", "ruff", "pyinstaller"):
+        assert dev_only not in runtime, f"{dev_only} çalışma zamanı bağımlılıklarına karışmamalı"
+    assert "pytest" not in (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()
+    assert "pytest" in (ROOT / "requirements-dev.txt").read_text(encoding="utf-8").lower()
+
+
+def test_ci_installs_dev_requirements_with_lock_constraints() -> None:
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "-r requirements-dev.txt" in ci and "-c requirements-lock.txt" in ci

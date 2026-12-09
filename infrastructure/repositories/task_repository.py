@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import Float, Select, Subquery, case, cast, func, literal, select
 from sqlalchemy.orm import selectinload
 
+from domain.enums.task_status import TaskStatus
+from domain.enums.task_type import TaskType
 from domain.models.checklist_item import ChecklistItem
 from domain.models.task import Task
 from infrastructure.repositories.base_repository import ProjectScopedRepository
@@ -93,58 +95,60 @@ class TaskRepository(ProjectScopedRepository[Task]):
         GROUP tipindeki ve alt task'ı olan (parent) task'lar hesaba katılmaz.
         Checklist içeren task'larda tamamlanan madde oranı skor olarak kullanılır.
         """
-        from sqlalchemy import Float, case, cast, func, literal
-
-        from domain.enums.task_status import TaskStatus
-        from domain.enums.task_type import TaskType
-        from domain.models.checklist_item import ChecklistItem
-
         with self._db.session() as sess:
-            # Başka task'ların parent'ı olan task id'leri — bunlar yaprak değil
-            parent_ids_subq = (
-                select(Task.parent_task_id)
-                .where(Task.project_id == project_id)
-                .where(Task.parent_task_id.is_not(None))
-            )
+            row = sess.execute(self._leaf_progress_statement(project_id)).one()
+        total: int = row.total
+        score_sum: float | None = row.score_sum
+        if not total or score_sum is None:
+            return 0
+        return round((score_sum / total) * 100)
 
-            ci_total_sub = (
-                select(ChecklistItem.task_id, func.count().label("total"))
-                .group_by(ChecklistItem.task_id)
-                .subquery("ci_total")
+    @staticmethod
+    def _leaf_progress_statement(project_id: int) -> Select[Any]:
+        """Yaprak görev sayısını ve skor toplamını (DONE=1.0, checklist oranı, aksi 0.0) veren sorgu."""
+        # Başka task'ların parent'ı olan task id'leri — bunlar yaprak değil
+        parent_ids = (
+            select(Task.parent_task_id)
+            .where(Task.project_id == project_id)
+            .where(Task.parent_task_id.is_not(None))
+        )
+        ci_total, ci_done = TaskRepository._checklist_count_subqueries()
+        return (
+            select(
+                func.count().label("total"),
+                func.sum(TaskRepository._leaf_score(ci_total, ci_done)).label("score_sum"),
             )
-            ci_done_sub = (
-                select(ChecklistItem.task_id, func.count().label("done"))
-                .where(ChecklistItem.is_done.is_(True))
-                .group_by(ChecklistItem.task_id)
-                .subquery("ci_done")
-            )
+            .outerjoin(ci_total, ci_total.c.task_id == Task.id)
+            .outerjoin(ci_done, ci_done.c.task_id == Task.id)
+            .where(Task.project_id == project_id)
+            .where(Task.task_type != TaskType.GROUP.value)
+            .where(Task.id.not_in(parent_ids))
+        )
 
-            # Her yaprak task için: DONE=1.0, checklist varsa oran, yoksa 0.0
-            score_expr = case(
-                (Task.status == TaskStatus.DONE.value, literal(1.0)),
-                (
-                    ci_total_sub.c.total > 0,
-                    cast(func.coalesce(ci_done_sub.c.done, 0), Float)
-                    / cast(ci_total_sub.c.total, Float),
-                ),
-                else_=literal(0.0),
-            )
+    @staticmethod
+    def _checklist_count_subqueries() -> tuple[Subquery, Subquery]:
+        """Görev başına toplam ve tamamlanan checklist maddesi sayılarını veren iki alt sorgu."""
+        total = (
+            select(ChecklistItem.task_id, func.count().label("total"))
+            .group_by(ChecklistItem.task_id)
+            .subquery("ci_total")
+        )
+        done = (
+            select(ChecklistItem.task_id, func.count().label("done"))
+            .where(ChecklistItem.is_done.is_(True))
+            .group_by(ChecklistItem.task_id)
+            .subquery("ci_done")
+        )
+        return total, done
 
-            stmt = (
-                select(
-                    func.count().label("total"),
-                    func.sum(score_expr).label("score_sum"),
-                )
-                .outerjoin(ci_total_sub, ci_total_sub.c.task_id == Task.id)
-                .outerjoin(ci_done_sub, ci_done_sub.c.task_id == Task.id)
-                .where(Task.project_id == project_id)
-                .where(Task.task_type != TaskType.GROUP.value)
-                .where(Task.id.not_in(parent_ids_subq))
-            )
-
-            row = sess.execute(stmt).one()
-            total: int = row.total
-            score_sum: float | None = row.score_sum
-            if not total or score_sum is None:
-                return 0
-            return round((score_sum / total) * 100)
+    @staticmethod
+    def _leaf_score(ci_total: Subquery, ci_done: Subquery) -> Any:
+        """Yaprak görevin skoru: DONE ise 1.0, checklist varsa tamamlanma oranı, aksi halde 0.0."""
+        return case(
+            (Task.status == TaskStatus.DONE.value, literal(1.0)),
+            (
+                ci_total.c.total > 0,
+                cast(func.coalesce(ci_done.c.done, 0), Float) / cast(ci_total.c.total, Float),
+            ),
+            else_=literal(0.0),
+        )

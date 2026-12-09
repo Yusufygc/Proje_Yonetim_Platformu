@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from core.events.event_bus import EventBus
 from core.exceptions.base_exception import AppBaseException
 from core.workers.worker import Worker
@@ -121,65 +122,53 @@ class ProjectController(QObject):
         worker.signals.error.connect(_on_error)
         worker.start()
 
-    def create_project(self, title: str, **kwargs: Any) -> None:
-        try:
-            dto = ProjectCreateDTO(title=title, values=kwargs)
-            project = self._service.create_project(dto.title, **dto.values)
-            self.project_created.emit(project)
-            self._event_bus.publish("project.created", project_id=project.id, project=project)
-        except (AppBaseException, ValueError) as exc:
-            logger.error("Proje oluşturulamadı: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Proje oluşturulurken hata oluştu.", fallback=False)
+    def create_project(self, title: str, **kwargs: Any) -> bool:
+        dto = ProjectCreateDTO(title=title, values=kwargs)
+        project = self._service.create_project(dto.title, **dto.values)
+        self.project_created.emit(project)
+        self._event_bus.publish("project.created", project_id=project.id, project=project)
+        return True
 
-    def update_project(self, project_id: int, **kwargs: Any) -> None:
-        try:
-            dto = ProjectUpdateDTO(values=kwargs)
-            project = self._service.update_project(project_id, **dto.values)
-            self.project_updated.emit(project)
-            self._event_bus.publish("project.updated", project_id=project.id, project=project)
-        except (AppBaseException, ValueError) as exc:
-            logger.error("Proje güncellenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Proje güncellenirken hata oluştu.", fallback=False)
+    def update_project(self, project_id: int, **kwargs: Any) -> bool:
+        dto = ProjectUpdateDTO(values=kwargs)
+        project = self._service.update_project(project_id, **dto.values)
+        self.project_updated.emit(project)
+        self._event_bus.publish("project.updated", project_id=project.id, project=project)
+        return True
 
-    def archive_project(self, project_id: int) -> None:
-        try:
-            self._service.archive_project(project_id)
-            self.project_archived.emit(project_id)
-            self._event_bus.publish("project.archived", project_id=project_id)
-            self._event_bus.publish(
-                "toast.show",
-                message="Proje arsivlendi.",
-                type_="info",
-                undo_label="Geri Al",
-                undo_callback=lambda: self.restore_archived_project(project_id),
-            )
-        except AppBaseException as exc:
-            logger.error("Proje arşivlenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Proje arşivlenirken hata oluştu.", fallback=False)
+    def archive_project(self, project_id: int) -> bool:
+        self._service.archive_project(project_id)
+        self.project_archived.emit(project_id)
+        self._event_bus.publish("project.archived", project_id=project_id)
+        self._event_bus.publish(
+            "toast.show",
+            message="Proje arşivlendi.",
+            type_="info",
+            undo_label="Geri Al",
+            undo_callback=lambda: self.restore_archived_project(project_id),
+        )
+        return True
 
-    def restore_archived_project(self, project_id: int) -> None:
-        try:
-            self._service.restore_archived_project(project_id)
-            self.project_restored.emit(project_id)
-            self._event_bus.publish("project.restored", project_id=project_id)
-            self.load_projects()
-        except AppBaseException as exc:
-            logger.error("Proje arsivden geri alinamadi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Proje arşivden çıkarılırken hata oluştu.", fallback=False)
+    def restore_archived_project(self, project_id: int) -> bool:
+        self._service.restore_archived_project(project_id)
+        self.project_restored.emit(project_id)
+        self._event_bus.publish("project.restored", project_id=project_id)
+        self.load_projects()
+        return True
 
-    def reorder(self, ordered_ids: list[int]) -> None:
-        try:
-            self._service.reorder(ordered_ids)
-            self._event_bus.publish("project.reordered", ordered_ids=ordered_ids)
-        except Exception as exc:
-            logger.error("Projeler yeniden siralanamadi: %s", exc)
-            self.error_occurred.emit("Projeler sıralanırken hata oluştu.")
+    @reports_errors("Projeler sıralanırken hata oluştu.", fallback=False)
+    def reorder(self, ordered_ids: list[int]) -> bool:
+        self._service.reorder(ordered_ids)
+        self._event_bus.publish("project.reordered", ordered_ids=ordered_ids)
+        return True
 
-    def delete_project(self, project_id: int) -> None:
-        try:
-            self._service.delete_project(project_id)
-            self.project_deleted.emit(project_id)
-            self._event_bus.publish("project.deleted", project_id=project_id)
-        except AppBaseException as exc:
-            logger.error("Proje silinemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Proje silinirken hata oluştu.", fallback=False)
+    def delete_project(self, project_id: int) -> bool:
+        self._service.delete_project(project_id)
+        self.project_deleted.emit(project_id)
+        self._event_bus.publish("project.deleted", project_id=project_id)
+        return True

@@ -6,7 +6,7 @@ Arayüz yalnızca QML'dir; eski Qt Widgets arayüzü ve QSS altyapısı kaldır�
 1. Palet: `resources/themes/*.json` (27+ anahtar: background, surface, accent_*, *_alpha, stage_*, sidebar_* ...). `ThemeManager(themes_dir)` aktif paleti yükler; eksik alpha ve türetilmiş token'lar `derive_alpha_tokens` ile üretilir.
 2. `ThemeBridge` (`presentation/viewmodels/theme_bridge.py`) paleti QML'e açar: `themeBridge.surface`, `accentStart`, `textPrimary`, `border` gibi bildirimli property'ler. Tema değişince `theme_changed` sinyali bu property'leri kullanan QML bağlamalarını yeniler.
 3. QML tarafında renk **asla sabit yazılmaz**; `themeBridge` veya `Theme.qml` yardımcıları kullanılır.
-4. Tema kalıcılığı: bootstrap'te `prefs.load_theme()` → `switch_theme` ([[di-container]]).
+4. Tema kalıcılığı: bootstrap'te `prefs.theme.load_theme()` → `switch_theme` ([[di-container]]).
 
 ## Sidebar token ailesi
 Sidebar arka planı genel paletten **bağımsız** olduğu için ayrı token seti vardır:
@@ -31,7 +31,7 @@ Rose, Ocean, Violet, Emerald ve Slate tema paketleri seçildiğinde, `Sidebar.qm
 ## Küratörlü tema paketleri
 6 paket (Slate/Indigo/Emerald/Ocean/Rose/Violet) × 2 mod (Koyu/Açık) = 12 sabit builtin tema dosyası. Her paket nötr temanın (`dark.json`/`light.json`) birebir kopyası olup yalnızca `accent_start/accent_end` (+ sidebar alanları) değişir. Bilinçli tercih: dosyalar arası inheritance yok, her biri bağımsız flat JSON (küçük tekrar, "base+override" mekanizmasından daha az riskli). Renkler `success/warning/danger/stage_active/stage_done` ile çakışmayacak şekilde seçildi.
 
-`presentation/viewmodels/settings_viewmodel.py` içindeki `_THEME_PACKAGES` listesi `(id, name, color, dark_stem, light_stem)` sözlükleridir; paket seçimi `PreferenceManager.save_dark_slot/save_light_slot` + `ThemeManager.switch_theme` çağırır, dosya oluşturmaz.
+`presentation/viewmodels/settings_viewmodel.py` içindeki `_THEME_PACKAGES` listesi `(id, name, color, dark_stem, light_stem)` sözlükleridir; paket seçimi `PreferenceManager.theme.save_dark_slot/save_light_slot` (`ThemePreferences` sınıfı) + `ThemeManager.switch_theme` çağırır, dosya oluşturmaz.
 
 **Geçiş (migration):** `app/di_container.py::_migrate_legacy_theme_slots()` bootstrap'ta çalışır; eski `dark_vurgu_kopya`/`light_vurgu_kopya`/`old_dark`/`old_light`/`yedek_light` tercihlerini yeni paket stem'lerine çevirir (`_LEGACY_THEME_MAP`). Kullanıcı temaları `resources/themes/user/` altında aranır ve otomatik senkronlanmaz.
 

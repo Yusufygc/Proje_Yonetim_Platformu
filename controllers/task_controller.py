@@ -9,6 +9,7 @@ from typing import Optional
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from core.events.event_bus import EventBus
 from core.exceptions.base_exception import AppBaseException
 from core.workers.worker import Worker
@@ -52,97 +53,65 @@ class TaskController(QObject):
         worker.signals.error.connect(_on_error)
         worker.start()
 
+    @reports_errors("Görev oluşturulurken hata oluştu.", fallback=None)
     def create_task(self, project_id: int, title: str, **kwargs: object) -> "Task | None":
-        try:
-            dto = TaskCreateDTO(project_id=project_id, title=title, values=dict(kwargs))
-            task = self._service.create_task(dto.project_id, dto.title, **dto.values)
-            self.task_created.emit(task)
-            EventBus.instance().publish("task.created", task_id=task.id, project_id=task.project_id, task=task)
-            return task
-        except (AppBaseException, ValueError) as exc:
-            logger.error("Görev oluşturulamadı: %s", exc)
-            self.error_occurred.emit(str(exc))
-            return None
+        dto = TaskCreateDTO(project_id=project_id, title=title, values=dict(kwargs))
+        task = self._service.create_task(dto.project_id, dto.title, **dto.values)
+        self.task_created.emit(task)
+        EventBus.instance().publish("task.created", task_id=task.id, project_id=task.project_id, task=task)
+        return task
 
-    def update_task(self, task_id: int, **kwargs: object) -> None:
-        try:
-            dto = TaskUpdateDTO(values=dict(kwargs))
-            task = self._service.update_task(task_id, **dto.values)
-            self.task_updated.emit(task)
-            event_name = "task.completed" if task.status == "DONE" else "task.updated"
-            EventBus.instance().publish(event_name, task_id=task.id, project_id=task.project_id, task=task)
-        except (AppBaseException, ValueError) as exc:
-            logger.error("Görev güncellenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Görev güncellenirken hata oluştu.", fallback=False)
+    def update_task(self, task_id: int, **kwargs: object) -> bool:
+        dto = TaskUpdateDTO(values=dict(kwargs))
+        task = self._service.update_task(task_id, **dto.values)
+        self.task_updated.emit(task)
+        event_name = "task.completed" if task.status == "DONE" else "task.updated"
+        EventBus.instance().publish(event_name, task_id=task.id, project_id=task.project_id, task=task)
+        return True
 
+    @reports_errors("Görev durumu değiştirilirken hata oluştu.")
     def toggle_status(self, task_id: int) -> None:
-        try:
-            task = self._service.toggle_status(task_id)
-            self.task_updated.emit(task)
-            event_name = "task.completed" if task.status == "DONE" else "task.reopened"
-            EventBus.instance().publish(event_name, task_id=task.id, project_id=task.project_id, task=task)
-        except AppBaseException as exc:
-            logger.error("Görev durumu değiştirilemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+        task = self._service.toggle_status(task_id)
+        self.task_updated.emit(task)
+        event_name = "task.completed" if task.status == "DONE" else "task.reopened"
+        EventBus.instance().publish(event_name, task_id=task.id, project_id=task.project_id, task=task)
 
+    @reports_errors("Görev silinirken hata oluştu.")
     def delete_task(self, task_id: int) -> None:
-        try:
-            self._service.delete_task(task_id)
-            self.task_deleted.emit(task_id)
-            EventBus.instance().publish("task.deleted", task_id=task_id)
-        except AppBaseException as exc:
-            logger.error("Görev silinemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+        self._service.delete_task(task_id)
+        self.task_deleted.emit(task_id)
+        EventBus.instance().publish("task.deleted", task_id=task_id)
 
+    @reports_errors("Kontrol listesi öğesi eklenirken hata oluştu.", fallback=None)
     def add_checklist_item(self, task_id: int, text: str) -> ChecklistItem | None:
-        try:
-            created = self._service.add_checklist_item(task_id, text)
-            self.task_updated.emit(self.get_task_sync(task_id))
-            return created
-        except AppBaseException as exc:
-            logger.error("Checklist öğesi eklenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
-            return None
+        created = self._service.add_checklist_item(task_id, text)
+        self.task_updated.emit(self.get_task_sync(task_id))
+        return created
 
+    @reports_errors("Görev taşınırken hata oluştu.")
     def move_task(self, task_id: int, new_parent_task_id: int | None, new_order_index: int) -> None:
-        try:
-            task = self._service.move_task(task_id, new_parent_task_id, new_order_index)
-            self.task_updated.emit(task)
-            EventBus.instance().publish("task.moved", task_id=task.id, project_id=task.project_id, task=task)
-        except AppBaseException as exc:
-            logger.error("Görev taşınamadı: %s", exc)
-            self.error_occurred.emit(str(exc))
+        task = self._service.move_task(task_id, new_parent_task_id, new_order_index)
+        self.task_updated.emit(task)
+        EventBus.instance().publish("task.moved", task_id=task.id, project_id=task.project_id, task=task)
 
+    @reports_errors("Alt görev sayısı alınırken hata oluştu.", fallback=0)
     def get_descendant_count(self, task_id: int) -> int:
-        try:
-            return self._service.get_descendant_count(task_id)
-        except AppBaseException as exc:
-            logger.error("Alt görev sayısı alınamadı: %s", exc)
-            self.error_occurred.emit(str(exc))
-            return 0
+        return self._service.get_descendant_count(task_id)
 
+    @reports_errors("Görev hiyerarşisi güncellenirken hata oluştu.")
     def recalculate_hierarchy(self, project_id: int) -> None:
-        try:
-            self._service.recalculate_hierarchy(project_id)
-        except AppBaseException as exc:
-            logger.error("Görev hiyerarşisi güncellenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+        self._service.recalculate_hierarchy(project_id)
 
+    @reports_errors("Kontrol listesi öğesi değiştirilirken hata oluştu.")
     def toggle_checklist_item(self, item_id: int, task_id: int) -> None:
-        try:
-            self._service.toggle_checklist_item(item_id)
-            self.task_updated.emit(self.get_task_sync(task_id))
-        except AppBaseException as exc:
-            logger.error("Checklist öğesi değiştirilemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+        self._service.toggle_checklist_item(item_id)
+        self.task_updated.emit(self.get_task_sync(task_id))
 
+    @reports_errors("Kontrol listesi öğesi silinirken hata oluştu.")
     def delete_checklist_item(self, item_id: int, task_id: int) -> None:
-        try:
-            self._service.delete_checklist_item(item_id)
-            self.task_updated.emit(self.get_task_sync(task_id))
-        except AppBaseException as exc:
-            logger.error("Checklist öğesi silinemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+        self._service.delete_checklist_item(item_id)
+        self.task_updated.emit(self.get_task_sync(task_id))
 
     def get_task_sync(self, task_id: int) -> Optional[Task]:
         try:

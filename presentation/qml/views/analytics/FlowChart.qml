@@ -2,7 +2,7 @@ import QtQuick 2.15
 import QtQuick.Layouts 1.15
 import "../../components"
 
-// Dönem başına açılan ve tamamlanan görevler; çizgiler birbirinden uzaklaşıyorsa iş birikiyordur.
+// Dönem başına açılan ve tamamlanan görevler; yeşil çizgi mavinin üstündeyse ekip yeni işten fazlasını bitiriyordur.
 AppCard {
     id: root
     height: 270
@@ -17,11 +17,11 @@ AppCard {
         }
         return m
     }
-    // Dönem boyunca açılan eksi biten: pozitifse açık iş artmıştır.
-    readonly property int netOpen: {
+    // Dönem boyunca biten eksi açılan: pozitifse ekip yeni işten fazlasını bitirmiştir (kazanç).
+    readonly property int netGain: {
         var net = 0
         for (var i = 0; i < series.length; i++) {
-            net += series[i].created - series[i].completed
+            net += series[i].completed - series[i].created
         }
         return net
     }
@@ -79,10 +79,10 @@ AppCard {
             }
 
             Text {
-                text: i18nBridge.tr("analytics_flow_net", "Net birikim") + ": " + (root.netOpen > 0 ? "+" : "") + root.netOpen
+                text: i18nBridge.tr("analytics_flow_gain", "Net kazanç") + ": " + (root.netGain > 0 ? "+" : "") + root.netGain
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
-                color: root.netOpen > 0 ? themeBridge.warning : themeBridge.success
+                color: root.netGain < 0 ? themeBridge.warning : themeBridge.success
             }
         }
 

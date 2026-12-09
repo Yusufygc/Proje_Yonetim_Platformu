@@ -8,7 +8,11 @@ import logging
 import re
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from core.exceptions.base_exception import AppBaseException
 from core.exceptions.project_exceptions import ProjectNotFoundError, ProjectValidationError
+from core.text_normalization import turkish_lower
 from domain.enums.priority import Priority
 from domain.enums.project_health import ProjectHealth
 from domain.enums.project_status import ProjectStatus
@@ -25,6 +29,10 @@ from services.stage_service import StageService
 logger = logging.getLogger(__name__)
 
 _MAX_TITLE_LEN = 255
+# Slug sütunu 255 karakterdir; "-N" soneki için pay bırakılır.
+_MAX_SLUG_BASE_LEN = 240
+# Başlık yalnızca simgelerden oluşursa slug boş kalırdı ve ikinci kayıtta çakışırdı.
+_FALLBACK_SLUG = "proje"
 _MAX_SHORT_DESC_LEN = 500
 _OPTIONAL_FIELDS = (
     "short_description",
@@ -101,24 +109,30 @@ class ProjectService:
     def create_project(self, title: str, **kwargs: Any) -> Project:
         self._validate_title(title)
         self._validate_optional_fields(kwargs)
-        status = kwargs.get("status", ProjectStatus.PLANNED.value)
-        health = kwargs.get("health", ProjectHealth.UNKNOWN.value)
+        tags = list(kwargs.pop("tags", []) or [])
+        created = self._repo.create(Project(**self._build_project_data(title, kwargs)))
+        self._run_post_create_setup(created, tags)
+        logger.info("Yeni proje oluşturuldu: id=%d title='%s'", created.id, created.title)
+        return created
+
+    def _build_project_data(self, title: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """Başlık ve isteğe bağlı alanlardan model kurucusunun beklediği sözlüğü üretir."""
+        status = fields.get("status", ProjectStatus.PLANNED.value)
+        health = fields.get("health", ProjectHealth.UNKNOWN.value)
         if status == ProjectStatus.BLOCKED.value:
-            health = ProjectHealth.BLOCKED.value
-            kwargs["health"] = health
+            fields["health"] = health = ProjectHealth.BLOCKED.value
         data: dict[str, Any] = {
             "title": title.strip(),
             "slug": self._build_unique_slug(title),
             "status": status,
-            "priority": kwargs.get("priority", Priority.MEDIUM.value),
+            "priority": fields.get("priority", Priority.MEDIUM.value),
             "health": health,
         }
-        tags = list(kwargs.pop("tags", []) or [])
-        for key in _OPTIONAL_FIELDS:
-            if kwargs.get(key) is not None:
-                data[key] = kwargs[key]
-        project = Project(**data)
-        created = self._repo.create(project)
+        data.update({key: fields[key] for key in _OPTIONAL_FIELDS if fields.get(key) is not None})
+        return data
+
+    def _run_post_create_setup(self, created: Project, tags: list[str]) -> None:
+        """Aşamaları, etiketleri ve aktivite kaydını oluşturur; hata proje kaydını geri almaz."""
         try:
             if self._stage_service is not None:
                 self._stage_service.create_default_stages(created.id)
@@ -132,14 +146,12 @@ class ProjectService:
                     entity_type="project",
                     entity_id=created.id,
                 )
-        except Exception as exc:
+        except (AppBaseException, SQLAlchemyError) as exc:
             # Proje zaten kaydedildi; ek kurulum hatası oluşsa da signal'in emitlenmesini engelleme
             logger.warning(
                 "Proje '%s' (id=%d) oluşturuldu ancak ek kurulum tamamlanamadı: %s",
                 created.title, created.id, exc,
             )
-        logger.info("Yeni proje oluşturuldu: id=%d title='%s'", created.id, created.title)
-        return created
 
     def update_project(self, project_id: int, **kwargs: Any) -> Project:
         project = self.get_project(project_id)
@@ -217,12 +229,7 @@ class ProjectService:
         if tasks:
             project.progress_percent = self._task_repo.calculate_progress_percent(project_id)
         elif self._stage_service is not None:
-            stages = self._stage_service.get_stages(project_id)
-            if stages:
-                done_count = sum(1 for s in stages if s.status in {"DONE", "SKIPPED"})
-                project.progress_percent = round((done_count / len(stages)) * 100)
-            else:
-                project.progress_percent = 0
+            project.progress_percent = self._stage_service.get_completion_percent(project_id)
         else:
             project.progress_percent = 0
         return self._repo.update(project)
@@ -239,7 +246,15 @@ class ProjectService:
             raise ProjectValidationError(f"Kısa açıklama {_MAX_SHORT_DESC_LEN} karakteri aşamaz.")
 
     def _build_unique_slug(self, title: str) -> str:
-        slug = title.lower().strip()
-        slug = re.sub(r"[^\w\s-]", "", slug)
-        slug = re.sub(r"[\s_]+", "-", slug)
-        return slug.strip("-")
+        """Başlıktan slug üretir; kullanımdaysa `-2`, `-3`… soneki ekleyerek benzersiz kılar."""
+        base = self._slugify(title)[:_MAX_SLUG_BASE_LEN].strip("-") or _FALLBACK_SLUG
+        candidate, suffix = base, 1
+        while self._repo.slug_exists(candidate):
+            suffix += 1
+            candidate = f"{base}-{suffix}"
+        return candidate
+
+    @staticmethod
+    def _slugify(title: str) -> str:
+        slug = re.sub(r"[^\w\s-]", "", turkish_lower(title.strip()))
+        return re.sub(r"[\s_]+", "-", slug).strip("-")

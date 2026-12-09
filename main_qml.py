@@ -9,6 +9,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 # Proje kökünü import yoluna ekle
 sys.path.insert(0, str(Path(__file__).parent))
@@ -32,11 +33,19 @@ from app.di_container import DIContainer, OnboardingService  # noqa: E402
 from core.logger import setup_global_exception_handler, setup_logging  # noqa: E402
 from presentation.window_geometry import setup_window_geometry  # noqa: E402
 
+if TYPE_CHECKING:
+    from PySide6.QtCore import QObject
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtWidgets import QApplication
+
+    from presentation.viewmodels.navigation_bridge import NavigationBridge
+    from presentation.viewmodels.update_viewmodel import UpdateViewModel
+
 logger = logging.getLogger(__name__)
 
 
-def run_qml_app() -> int:
-    """QML tabanlı arayüzü başlatan ana fonksiyon."""
+def _init_runtime() -> DIContainer:
+    """Veri klasörü, loglama ve DI container'ı hazırlar; Qt nesneleri bundan sonra oluşturulur."""
     config.migrate_legacy_data_dir()
     setup_logging()
     setup_global_exception_handler()
@@ -47,23 +56,19 @@ def run_qml_app() -> int:
             "ProjeTakip.ProjeTakipPlatformu.0.1.0"
         )
 
-    # DI Container ve veritabanı kurulumu
     container = DIContainer.instance()
     container.bootstrap()
     OnboardingService(container).run_if_needed()
+    return container
 
-    from PySide6.QtCore import QThreadPool, QTimer  # noqa: PLC0415
+
+def _create_application(container: DIContainer) -> "QApplication":
+    """QApplication'ı simge ve yazı tipiyle kurar."""
     from PySide6.QtGui import QFont, QIcon  # noqa: PLC0415
-    from PySide6.QtQml import QQmlApplicationEngine  # noqa: PLC0415
     from PySide6.QtQuickControls2 import QQuickStyle  # noqa: PLC0415
     from PySide6.QtWidgets import QApplication  # noqa: PLC0415
 
     from presentation.dimensions import FontFamily  # noqa: PLC0415
-    from presentation.modules import setup_modules  # noqa: PLC0415
-    from presentation.viewmodels.i18n_bridge import I18nBridge  # noqa: PLC0415
-    from presentation.viewmodels.icon_provider import IconImageProvider  # noqa: PLC0415
-    from presentation.viewmodels.navigation_bridge import NavigationBridge  # noqa: PLC0415
-    from presentation.viewmodels.theme_bridge import ThemeBridge  # noqa: PLC0415
 
     QQuickStyle.setStyle("Basic")
     app = QApplication(sys.argv)
@@ -74,113 +79,147 @@ def run_qml_app() -> int:
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    # Font yükleme
     font_mgr = container.fonts
     font_mgr.load_all()
     saved_family = container.prefs.load_font_family()
     effective_family = saved_family if saved_family else font_mgr.ui_font
     app.setFont(QFont(effective_family, FontFamily.DEFAULT_SIZE))
+    return app
 
-    # Modülleri ModuleRegistry'ye kaydet
-    setup_modules(container)
 
-    # QML Engine ve Köprü Nesneleri
-    engine = QQmlApplicationEngine()
-    icon_provider = IconImageProvider(container.icons)
-    # Motor eklenen sağlayıcıyı sahiplenip kapanışta siler; aynı nesne iki adla eklenince iki kez
-    # silinip süreç çöküyordu. QML yalnızca "icons" adını kullanıyor.
-    engine.addImageProvider("icons", icon_provider)
+def _create_shell_bridges(container: DIContainer, app: "QApplication") -> "dict[str, QObject]":
+    """Tema, dil ve gezinme köprülerini oluşturur."""
+    from presentation.viewmodels.i18n_bridge import I18nBridge  # noqa: PLC0415
+    from presentation.viewmodels.navigation_bridge import NavigationBridge  # noqa: PLC0415
+    from presentation.viewmodels.theme_bridge import ThemeBridge  # noqa: PLC0415
 
+    return {
+        "themeBridge": ThemeBridge(container.theme, container.prefs, parent=app),
+        "i18nBridge": I18nBridge(container.strings, parent=app),
+        "navBridge": NavigationBridge(container.prefs, container.event_bus, parent=app),
+    }
+
+
+def _create_project_viewmodels(container: DIContainer, app: "QApplication") -> "dict[str, QObject]":
+    """Proje, proje alt öğeleri ve pano ViewModel'lerini oluşturur."""
+    from presentation.viewmodels.dashboard_viewmodel import DashboardViewModel  # noqa: PLC0415
+    from presentation.viewmodels.project_subitems_viewmodel import (  # noqa: PLC0415
+        ProjectSubitemsViewModel,
+    )
+    from presentation.viewmodels.project_viewmodel import ProjectViewModel  # noqa: PLC0415
+
+    project = ProjectViewModel(container, parent=app)
+    return {
+        "projectViewModel": project,
+        "projectSubitemsViewModel": ProjectSubitemsViewModel(container, project, parent=app),
+        "dashboardViewModel": DashboardViewModel(container.dashboard_controller, parent=app),
+    }
+
+
+def _create_content_viewmodels(container: DIContainer, app: "QApplication") -> "dict[str, QObject]":
+    """Görev, fikir, not, analitik, arşiv ve ayar ekranlarının ViewModel'lerini oluşturur."""
     from presentation.viewmodels.analytics_viewmodel import AnalyticsViewModel  # noqa: PLC0415
     from presentation.viewmodels.archive_viewmodel import ArchiveViewModel  # noqa: PLC0415
-    from presentation.viewmodels.dashboard_viewmodel import DashboardViewModel  # noqa: PLC0415
     from presentation.viewmodels.idea_dialog_viewmodel import IdeaDialogViewModel  # noqa: PLC0415
     from presentation.viewmodels.idea_viewmodel import IdeaViewModel  # noqa: PLC0415
     from presentation.viewmodels.memo_viewmodel import MemoViewModel  # noqa: PLC0415
-    from presentation.viewmodels.project_subitems_viewmodel import (
-        ProjectSubitemsViewModel,  # noqa: PLC0415
-    )
-    from presentation.viewmodels.project_viewmodel import ProjectViewModel  # noqa: PLC0415
-    from presentation.viewmodels.search_viewmodel import SearchViewModel  # noqa: PLC0415
     from presentation.viewmodels.settings_viewmodel import SettingsViewModel  # noqa: PLC0415
     from presentation.viewmodels.task_dialog_viewmodel import TaskDialogViewModel  # noqa: PLC0415
     from presentation.viewmodels.task_viewmodel import TaskViewModel  # noqa: PLC0415
+
+    task = TaskViewModel(container, parent=app)
+    idea = IdeaViewModel(container, parent=app)
+    return {
+        "taskViewModel": task,
+        "taskDialogViewModel": TaskDialogViewModel(container, task, parent=app),
+        "ideaViewModel": idea,
+        "ideaDialogViewModel": IdeaDialogViewModel(container, idea, parent=app),
+        "memoViewModel": MemoViewModel(container, parent=app),
+        "analyticsViewModel": AnalyticsViewModel(container, parent=app),
+        "archiveViewModel": ArchiveViewModel(container, parent=app),
+        "settingsViewModel": SettingsViewModel(container, parent=app),
+    }
+
+
+def _create_service_viewmodels(
+    container: DIContainer, app: "QApplication", nav_bridge: "NavigationBridge"
+) -> "dict[str, QObject]":
+    """Arama, sesli komut ve güncelleme köprülerini oluşturur."""
+    from presentation.viewmodels.search_viewmodel import SearchViewModel  # noqa: PLC0415
     from presentation.viewmodels.update_viewmodel import UpdateViewModel  # noqa: PLC0415
     from presentation.viewmodels.voice_bridge import VoiceBridge  # noqa: PLC0415
 
-    theme_bridge = ThemeBridge(container.theme, container.prefs, parent=app)
-    i18n_bridge = I18nBridge(container.strings, parent=app)
-    nav_bridge = NavigationBridge(container.prefs, container.event_bus, parent=app)
-    project_viewmodel = ProjectViewModel(container, parent=app)
-    project_subitems_viewmodel = ProjectSubitemsViewModel(container, project_viewmodel, parent=app)
-    dashboard_viewmodel = DashboardViewModel(container.dashboard_controller, parent=app)
-    task_viewmodel = TaskViewModel(container, parent=app)
-    task_dialog_viewmodel = TaskDialogViewModel(container, task_viewmodel, parent=app)
-    idea_viewmodel = IdeaViewModel(container, parent=app)
-    idea_dialog_viewmodel = IdeaDialogViewModel(container, idea_viewmodel, parent=app)
-    memo_viewmodel = MemoViewModel(container, parent=app)
-    analytics_viewmodel = AnalyticsViewModel(container, parent=app)
-    archive_viewmodel = ArchiveViewModel(container, parent=app)
-    settings_viewmodel = SettingsViewModel(container, parent=app)
-    search_viewmodel = SearchViewModel(container, nav_bridge, parent=app)
-    voice_bridge = VoiceBridge(container, parent=app)
-    update_viewmodel = UpdateViewModel(container, parent=app)
+    return {
+        "searchViewModel": SearchViewModel(container, nav_bridge, parent=app),
+        "voiceBridge": VoiceBridge(container, parent=app),
+        "updateViewModel": UpdateViewModel(container, parent=app),
+    }
+
+
+def _create_bridges(container: DIContainer, app: "QApplication") -> "dict[str, QObject]":
+    """QML bağlam özelliklerinin adı → nesne sözlüğünü, bağımlılık sırasıyla oluşturur."""
+    bridges = _create_shell_bridges(container, app)
+    bridges.update(_create_project_viewmodels(container, app))
+    bridges.update(_create_content_viewmodels(container, app))
+    bridges.update(_create_service_viewmodels(container, app, cast("NavigationBridge", bridges["navBridge"])))
+    return bridges
+
+
+def _schedule_startup_tasks(container: DIContainer, app: "QApplication", bridges: "dict[str, QObject]") -> None:
+    """Açılış sonrası işleri ve güncelleme denetimini zamanlar."""
+    from PySide6.QtCore import QTimer  # noqa: PLC0415
+
+    update_viewmodel = cast("UpdateViewModel", bridges["updateViewModel"])
     update_viewmodel.quitRequested.connect(app.quit)
+    QTimer.singleShot(200, container.run_deferred_startup_tasks)
+    # Açılış yavaşlamasın diye arayüz yerleştikten sonra denetlenir.
+    QTimer.singleShot(3000, lambda: update_viewmodel.checkForUpdates(True))
 
-    # Python GC koruması için referansları sakla
-    app._icon_provider = icon_provider  # type: ignore[attr-defined]
-    app._theme_bridge = theme_bridge  # type: ignore[attr-defined]
-    app._i18n_bridge = i18n_bridge  # type: ignore[attr-defined]
-    app._nav_bridge = nav_bridge  # type: ignore[attr-defined]
-    app._project_viewmodel = project_viewmodel  # type: ignore[attr-defined]
-    app._project_subitems_viewmodel = project_subitems_viewmodel  # type: ignore[attr-defined]
-    app._dashboard_viewmodel = dashboard_viewmodel  # type: ignore[attr-defined]
-    app._task_viewmodel = task_viewmodel  # type: ignore[attr-defined]
-    app._task_dialog_viewmodel = task_dialog_viewmodel  # type: ignore[attr-defined]
-    app._idea_viewmodel = idea_viewmodel  # type: ignore[attr-defined]
-    app._idea_dialog_viewmodel = idea_dialog_viewmodel  # type: ignore[attr-defined]
-    app._memo_viewmodel = memo_viewmodel  # type: ignore[attr-defined]
-    app._analytics_viewmodel = analytics_viewmodel  # type: ignore[attr-defined]
-    app._archive_viewmodel = archive_viewmodel  # type: ignore[attr-defined]
-    app._settings_viewmodel = settings_viewmodel  # type: ignore[attr-defined]
-    app._search_viewmodel = search_viewmodel  # type: ignore[attr-defined]
-    app._voice_bridge = voice_bridge  # type: ignore[attr-defined]
-    app._update_viewmodel = update_viewmodel  # type: ignore[attr-defined]
 
-    # QML global context erişimleri
-    context = engine.rootContext()
-    context.setContextProperty("themeBridge", theme_bridge)
-    context.setContextProperty("i18nBridge", i18n_bridge)
-    context.setContextProperty("navBridge", nav_bridge)
-    context.setContextProperty("projectViewModel", project_viewmodel)
-    context.setContextProperty("projectSubitemsViewModel", project_subitems_viewmodel)
-    context.setContextProperty("dashboardViewModel", dashboard_viewmodel)
-    context.setContextProperty("taskViewModel", task_viewmodel)
-    context.setContextProperty("taskDialogViewModel", task_dialog_viewmodel)
-    context.setContextProperty("ideaViewModel", idea_viewmodel)
-    context.setContextProperty("ideaDialogViewModel", idea_dialog_viewmodel)
-    context.setContextProperty("memoViewModel", memo_viewmodel)
-    context.setContextProperty("analyticsViewModel", analytics_viewmodel)
-    context.setContextProperty("archiveViewModel", archive_viewmodel)
-    context.setContextProperty("settingsViewModel", settings_viewmodel)
-    context.setContextProperty("searchViewModel", search_viewmodel)
-    context.setContextProperty("voiceBridge", voice_bridge)
-    context.setContextProperty("updateViewModel", update_viewmodel)
+def _load_engine(
+    container: DIContainer, app: "QApplication", bridges: "dict[str, QObject]"
+) -> "QQmlApplicationEngine | None":
+    """QML motorunu köprülerle kurar ve ana pencereyi yükler; yüklenemezse None döner."""
+    from PySide6.QtQml import QQmlApplicationEngine  # noqa: PLC0415
+
+    from presentation.viewmodels.icon_provider import IconImageProvider  # noqa: PLC0415
+
+    engine = QQmlApplicationEngine()
+    # Motor eklenen sağlayıcıyı sahiplenip kapanışta siler; aynı nesne iki adla eklenince iki kez
+    # silinip süreç çöküyordu. QML yalnızca "icons" adını kullanıyor.
+    engine.addImageProvider("icons", IconImageProvider(container.icons))
+    for name, bridge in bridges.items():
+        engine.rootContext().setContextProperty(name, bridge)
 
     qml_file = Path(__file__).parent / "presentation" / "qml" / "main.qml"
     engine.load(str(qml_file))
-
     if not engine.rootObjects():
         logger.error("QML dosyası yüklenemedi: %s", qml_file)
-        return -1
+        return None
 
     root_window = engine.rootObjects()[0]
     if isinstance(root_window, QQuickWindow):
         setup_window_geometry(root_window, container.prefs, app)
+    return engine
 
-    QTimer.singleShot(200, container.run_deferred_startup_tasks)
-    # Açılış yavaşlamasın diye arayüz yerleştikten sonra denetlenir.
-    QTimer.singleShot(3000, lambda: update_viewmodel.checkForUpdates(True))
+
+def run_qml_app() -> int:
+    """QML tabanlı arayüzü başlatan ana fonksiyon."""
+    from PySide6.QtCore import QThreadPool  # noqa: PLC0415
+
+    from presentation.modules import setup_modules  # noqa: PLC0415
+
+    container = _init_runtime()
+    app = _create_application(container)
+    setup_modules(container)
+
+    # Köprülerin hepsi parent=app ile oluşturulur: Qt sahipliği Python GC'sine karşı yeterli korumadır.
+    bridges = _create_bridges(container, app)
+    engine = _load_engine(container, app, bridges)
+    if engine is None:
+        return -1
+
+    _schedule_startup_tasks(container, app, bridges)
     exit_code = app.exec()
     # Fonksiyon dönerken Python yerel nesneleri belirsiz sırayla siler; motorun QApplication'dan önce,
     # arka plan işleri bittikten sonra yıkılması kapanışı belirli hale getirir.

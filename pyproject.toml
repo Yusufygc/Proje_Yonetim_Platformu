@@ -1,6 +1,7 @@
 [project]
 name = "proje-takip-platformu"
-version = "0.1.4"
+# Sürümün tek kaynağı version.py'dir (tools/release.py yalnızca onu günceller).
+dynamic = ["version"]
 description = "Proje Yönetim ve Takip Platformu V2"
 authors = [
     { name = "ProjeTakip Team" }
@@ -12,11 +13,6 @@ dependencies = [
     "alembic>=1.13.0",
     "vosk>=0.3.45",
     "sounddevice>=0.4.6",
-    "mypy>=1.8.0",
-    "pyinstaller>=6.0.0",
-    "pytest>=8.0.0",
-    "pytest-qt>=4.4.0",
-    "ruff>=0.6.0",
 ]
 
 [project.optional-dependencies]
@@ -26,8 +22,23 @@ demo = [
     "pyyaml>=6.0",
 ]
 
+# Geliştirme araçları kullanıcıya giden çalışma zamanı bağımlılıklarına karışmaz.
+[dependency-groups]
+dev = [
+    "mypy>=1.8.0",
+    "pytest>=8.0.0",
+    "pytest-qt>=4.4.0",
+    "ruff>=0.6.0",
+]
+build = [
+    "pyinstaller>=6.0.0",
+]
+
 [project.scripts]
 proje-takip-quality = "scripts.quality:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "version.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["app*", "core*", "domain*", "services*", "controllers*", "presentation*", "infrastructure*"]

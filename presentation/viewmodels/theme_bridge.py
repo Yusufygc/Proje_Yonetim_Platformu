@@ -72,7 +72,7 @@ class ThemeBridge(QObject):
 
     @Property(bool, notify=themeChanged)
     def isDark(self) -> bool:
-        return self._prefs.load_active_mode() == "dark"
+        return self._prefs.theme.load_active_mode() == "dark"
 
     @Property(str, notify=themeChanged)
     def background(self) -> str:
@@ -170,14 +170,14 @@ class ThemeBridge(QObject):
     @Slot()
     def toggleTheme(self) -> None:
         """Karanlık ve aydınlık mod arasında geçiş yapar."""
-        current_mode = self._prefs.load_active_mode()
+        current_mode = self._prefs.theme.load_active_mode()
         if current_mode == "dark":
             next_mode = "light"
-            next_theme = self._prefs.load_light_slot()
+            next_theme = self._prefs.theme.load_light_slot()
         else:
             next_mode = "dark"
-            next_theme = self._prefs.load_dark_slot()
+            next_theme = self._prefs.theme.load_dark_slot()
 
-        self._prefs.save_active_mode(next_mode)
-        self._prefs.save_theme(next_theme)
+        self._prefs.theme.save_active_mode(next_mode)
+        self._prefs.theme.save_theme(next_theme)
         self._theme_mgr.switch_theme(next_theme)

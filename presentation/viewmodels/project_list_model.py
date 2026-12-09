@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import (
@@ -72,31 +73,8 @@ class ProjectListModel(QAbstractListModel):
         return self._get_field_by_role(project, role)
 
     def _get_field_by_role(self, project: Project, role: int) -> Any:
-        if role == self.IdRole:
-            return project.id
-        if role == self.TitleRole:
-            return project.title
-        if role == self.DescriptionRole:
-            return project.short_description or ""
-        if role == self.StatusRole:
-            return str(project.status.value if hasattr(project.status, "value") else project.status)
-        if role == self.PriorityRole:
-            return str(project.priority.value if hasattr(project.priority, "value") else project.priority)
-        if role == self.HealthRole:
-            return str(project.health.value if hasattr(project.health, "value") else project.health)
-        if role == self.ProgressRole:
-            return int(project.progress_percent or 0)
-        if role == self.ProjectTypeRole:
-            return project.project_type or ""
-        if role == self.TargetDateRole:
-            return project.start_date.strftime("%d.%m.%Y") if project.start_date else ""
-        if role == self.GithubRepoRole:
-            return project.github_url or ""
-        if role == self.LocalPathRole:
-            return project.docs_url or ""
-        if role == self.IsArchivedRole:
-            return bool(project.is_archived)
-        return None
+        extractor = _FIELD_EXTRACTORS.get(role)
+        return extractor(project) if extractor is not None else None
 
     def set_projects(self, projects: list[Project]) -> None:
         """Yeni proje listesini atar ve filtreyi uygular."""
@@ -135,3 +113,25 @@ class ProjectListModel(QAbstractListModel):
         desc = normalize_search_text(project.short_description)
         p_type = normalize_search_text(project.project_type)
         return self._search_query in title or self._search_query in desc or self._search_query in p_type
+
+
+def _enum_text(value: Any) -> str:
+    """Enum üyesinin ya da düz metnin değerini QML'e metin olarak verir."""
+    return str(value.value if hasattr(value, "value") else value)
+
+
+# Rol → alan çıkarıcı tablosu: yeni rol eklemek tek satırdır, if zinciri büyümez.
+_FIELD_EXTRACTORS: dict[int, Callable[[Project], Any]] = {
+    ProjectListModel.IdRole: lambda p: p.id,
+    ProjectListModel.TitleRole: lambda p: p.title,
+    ProjectListModel.DescriptionRole: lambda p: p.short_description or "",
+    ProjectListModel.StatusRole: lambda p: _enum_text(p.status),
+    ProjectListModel.PriorityRole: lambda p: _enum_text(p.priority),
+    ProjectListModel.HealthRole: lambda p: _enum_text(p.health),
+    ProjectListModel.ProgressRole: lambda p: int(p.progress_percent or 0),
+    ProjectListModel.ProjectTypeRole: lambda p: p.project_type or "",
+    ProjectListModel.TargetDateRole: lambda p: p.start_date.strftime("%d.%m.%Y") if p.start_date else "",
+    ProjectListModel.GithubRepoRole: lambda p: p.github_url or "",
+    ProjectListModel.LocalPathRole: lambda p: p.docs_url or "",
+    ProjectListModel.IsArchivedRole: lambda p: bool(p.is_archived),
+}

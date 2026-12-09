@@ -73,38 +73,38 @@ class IdeaService:
         idea = self.get_idea(idea_id)
         if not idea:
             raise ValueError("Fikir bulunamadı.")
-        
         if idea.status == IdeaStatus.CONVERTED.value:
             raise ValueError("Bu fikir zaten projeye dönüştürülmüş.")
 
-        project_data = self.build_project_prefill_data(idea)
-        if project_overrides:
-            title = str(project_overrides.pop("title", idea.title))
-            project_data.update(project_overrides)
-        else:
-            title = idea.title
-
-        project = self._project_service.create_project(
-            title=title,
-            **project_data
-        )
+        title, project_data = self._project_inputs(idea, project_overrides)
+        project = self._project_service.create_project(title=title, **project_data)
         if self._project_ideas is not None:
             self._project_ideas.create(project.id, idea.id, "SOURCE")
-
-        # Fikri güncelle
-        idea.status = IdeaStatus.CONVERTED.value
-        idea.converted_project_id = project.id
-        self._repo.update(idea)
-        if self._activity_logs is not None:
-            self._activity_logs.create(
-                project_id=project.id,
-                action="IDEA_CONVERTED",
-                summary=f"{idea.title} fikri projeye dönüştürüldü.",
-                entity_type="idea",
-                entity_id=idea.id,
-            )
-
+        self._mark_converted(idea, project.id)
         return project.id
+
+    def _project_inputs(self, idea: Idea, overrides: dict[str, Any] | None) -> tuple[str, dict[str, Any]]:
+        """Proje başlığını ve alanlarını fikirden üretir; kullanıcı düzenlemeleri önceliklidir."""
+        data = self.build_project_prefill_data(idea)
+        if not overrides:
+            return idea.title, data
+        title = str(overrides.pop("title", idea.title))
+        data.update(overrides)
+        return title, data
+
+    def _mark_converted(self, idea: Idea, project_id: int) -> None:
+        idea.status = IdeaStatus.CONVERTED.value
+        idea.converted_project_id = project_id
+        self._repo.update(idea)
+        if self._activity_logs is None:
+            return
+        self._activity_logs.create(
+            project_id=project_id,
+            action="IDEA_CONVERTED",
+            summary=f"{idea.title} fikri projeye dönüştürüldü.",
+            entity_type="idea",
+            entity_id=idea.id,
+        )
 
     def build_project_prefill_data(self, idea: Idea) -> dict[str, Any]:
         short_desc = idea.problem or ""

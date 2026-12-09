@@ -5,6 +5,14 @@ SQL_FOLD_FUNCTION = "tr_fold"
 LIKE_ESCAPE = "\\"
 
 
+def turkish_lower(text: str) -> str:
+    """Türkçe kurallarına göre küçük harfe çevirir (`İ`→`i`, `I`→`ı`).
+
+    Python'un `lower()` metodu `İ` harfini `i` + birleştirici nokta olarak iki karaktere böler.
+    """
+    return text.replace("İ", "i").replace("I", "ı").lower()
+
+
 def normalize_search_text(text: str | None) -> str:
     """Büyük/küçük harf ve noktalı/noktasız i farkını yok sayan karşılaştırma anahtarı üretir.
 
@@ -13,7 +21,7 @@ def normalize_search_text(text: str | None) -> str:
     """
     if not text:
         return ""
-    return text.replace("İ", "i").replace("I", "ı").lower().replace("ı", "i")
+    return turkish_lower(text).replace("ı", "i")
 
 
 def escape_like(text: str) -> str:

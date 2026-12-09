@@ -3,7 +3,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
-from core.exceptions.base_exception import AppBaseException
+from controllers.error_handling import reports_errors
 from core.workers.worker import Worker
 from domain.models.note import Note
 from services.note_service import NoteService
@@ -37,37 +37,25 @@ class NoteController(QObject):
         worker.signals.error.connect(_on_error)
         worker.start()
 
-    def create_note(self, project_id: int, title: str, body: str, **kwargs: Any) -> None:
-        try:
-            note = self._service.create_note(project_id, title, body, **kwargs)
-            self.note_created.emit(note)
-        except (AppBaseException, ValueError) as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Not oluşturulamadı: %s", exc)
-            self.error_occurred.emit("Not oluşturulurken hata oluştu.")
+    @reports_errors("Not oluşturulurken hata oluştu.", fallback=False)
+    def create_note(self, project_id: int, title: str, body: str, **kwargs: Any) -> bool:
+        note = self._service.create_note(project_id, title, body, **kwargs)
+        self.note_created.emit(note)
+        return True
 
-    def update_note(self, note_id: int, **kwargs: Any) -> None:
-        try:
-            note = self._service.update_note(note_id, **kwargs)
-            self.note_updated.emit(note)
-        except (AppBaseException, ValueError) as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Not güncellenemedi: %s", exc)
-            self.error_occurred.emit("Not güncellenirken hata oluştu.")
+    @reports_errors("Not güncellenirken hata oluştu.", fallback=False)
+    def update_note(self, note_id: int, **kwargs: Any) -> bool:
+        note = self._service.update_note(note_id, **kwargs)
+        self.note_updated.emit(note)
+        return True
 
-    def delete_note(self, note_id: int) -> None:
-        try:
-            self._service.delete_note(note_id)
-            self.note_deleted.emit(note_id)
-        except Exception as exc:
-            logger.error("Not silinemedi: %s", exc)
-            self.error_occurred.emit("Not silinirken hata oluştu.")
+    @reports_errors("Not silinirken hata oluştu.", fallback=False)
+    def delete_note(self, note_id: int) -> bool:
+        self._service.delete_note(note_id)
+        self.note_deleted.emit(note_id)
+        return True
 
-    def reorder(self, ordered_ids: list[int]) -> None:
-        try:
-            self._service.reorder(ordered_ids)
-        except Exception as exc:
-            logger.error("Notlar yeniden siralanamadi: %s", exc)
-            self.error_occurred.emit("Notlar sıralanırken hata oluştu.")
+    @reports_errors("Notlar sıralanırken hata oluştu.", fallback=False)
+    def reorder(self, ordered_ids: list[int]) -> bool:
+        self._service.reorder(ordered_ids)
+        return True

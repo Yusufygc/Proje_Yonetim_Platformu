@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from core.exceptions.stage_exceptions import StageNotFoundError, StageValidationError
 from domain.enums.project_status import ProjectStatus
 from domain.enums.stage_status import StageStatus
+from domain.models.project import Project
 from domain.models.project_stage import ProjectStage
 from infrastructure.repositories.activity_log_repository import ActivityLogRepository
 from infrastructure.repositories.project_repository import ProjectRepository
@@ -30,6 +31,16 @@ DEFAULT_STAGES: list[dict[str, str | None]] = [
     {"name": "Tamamlandı", "description": "Proje kapanışı", "color": "#64748B"},
 ]
 
+_FINISHED_STAGE_STATUSES = {StageStatus.DONE.value, StageStatus.SKIPPED.value}
+
+
+def stage_completion_percent(stages: list[ProjectStage]) -> int:
+    """Bitmiş (tamamlanan veya atlanan) aşamaların yüzdesi; aşama yoksa 0. İlerleme kuralının tek kaynağı."""
+    if not stages:
+        return 0
+    finished = sum(1 for stage in stages if stage.status in _FINISHED_STAGE_STATUSES)
+    return round((finished / len(stages)) * 100)
+
 
 class StageService:
     """Proje aşaması oluşturma, tamamlama ve aktivasyon iş kurallarını yönetir."""
@@ -49,6 +60,10 @@ class StageService:
     def get_stages(self, project_id: int) -> list[ProjectStage]:
         return self._repo.get_by_project(project_id)
 
+    def get_completion_percent(self, project_id: int) -> int:
+        """Projenin aşama bazlı ilerleme yüzdesi (görevi olmayan projelerde ilerleme kaynağı)."""
+        return stage_completion_percent(self._repo.get_by_project(project_id))
+
     def get_stage(self, stage_id: int) -> ProjectStage:
         stage = self._repo.get_by_id(stage_id)
         if stage is None:
@@ -61,44 +76,50 @@ class StageService:
         if existing:
             return existing
 
-        templates = DEFAULT_STAGES
-        if self._workflow_repo is not None:
-            workflow_stages = self._workflow_repo.get_defaults()
-            if workflow_stages:
-                templates = [
-                    {
-                        "name": stage.name,
-                        "description": stage.description,
-                        "color": DEFAULT_STAGES[i % len(DEFAULT_STAGES)]["color"],
-                    }
-                    for i, stage in enumerate(workflow_stages)
-                ]
-
-        stages = []
-        for i, template in enumerate(templates):
-            status = StageStatus.ACTIVE.value if i == 0 else StageStatus.NOT_STARTED.value
-            stages.append(
-                ProjectStage(
-                    project_id=project_id,
-                    name=template["name"],
-                    description=template["description"],
-                    color=template["color"],
-                    order_index=i,
-                    status=status,
-                    started_at=datetime.now(timezone.utc) if i == 0 else None,
-                )
-            )
-        created = self._repo.create_many(stages)
-        if self._activity_logs is not None:
-            self._activity_logs.create(
-                project_id=project_id,
-                action="STAGES_CREATED",
-                summary="Varsayılan süreç aşamaları oluşturuldu.",
-                entity_type="project",
-                entity_id=project_id,
-            )
+        created = self._repo.create_many(self._build_default_stages(project_id, self._stage_templates()))
+        self._log_project_activity(project_id, "STAGES_CREATED", "Varsayılan süreç aşamaları oluşturuldu.")
         logger.info("Proje %d için %d varsayılan aşama oluşturuldu.", project_id, len(created))
         return created
+
+    def _stage_templates(self) -> list[dict[str, str | None]]:
+        """Kullanıcı iş akışı tanımlıysa onu, yoksa yerleşik varsayılan aşama şablonlarını döndürür."""
+        workflow_stages = self._workflow_repo.get_defaults() if self._workflow_repo is not None else []
+        if not workflow_stages:
+            return list(DEFAULT_STAGES)
+        return [
+            {
+                "name": stage.name,
+                "description": stage.description,
+                "color": DEFAULT_STAGES[i % len(DEFAULT_STAGES)]["color"],
+            }
+            for i, stage in enumerate(workflow_stages)
+        ]
+
+    @staticmethod
+    def _build_default_stages(project_id: int, templates: list[dict[str, str | None]]) -> list[ProjectStage]:
+        return [
+            ProjectStage(
+                project_id=project_id,
+                name=template["name"],
+                description=template["description"],
+                color=template["color"],
+                order_index=i,
+                status=StageStatus.ACTIVE.value if i == 0 else StageStatus.NOT_STARTED.value,
+                started_at=datetime.now(timezone.utc) if i == 0 else None,
+            )
+            for i, template in enumerate(templates)
+        ]
+
+    def _log_project_activity(self, project_id: int, action: str, summary: str) -> None:
+        if self._activity_logs is None:
+            return
+        self._activity_logs.create(
+            project_id=project_id,
+            action=action,
+            summary=summary,
+            entity_type="project",
+            entity_id=project_id,
+        )
 
     def complete_stage(self, stage_id: int) -> ProjectStage:
         """Aktif aşamayı tamamlar; yalnızca ACTIVE durumdaki aşama tamamlanabilir."""
@@ -161,35 +182,30 @@ class StageService:
                 break
 
     def _check_and_complete_project(self, project_id: int) -> None:
-        """Eğer projenin tüm aşamaları DONE veya SKIPPED ise projeyi otomatik olarak COMPLETED yapar."""
+        """Projenin tüm aşamaları DONE veya SKIPPED ise projeyi otomatik olarak COMPLETED yapar."""
         if self._project_repo is None:
             return
         stages = self._repo.get_by_project(project_id)
-        if not stages:
-            return
-        all_completed = all(
-            s.status in {StageStatus.DONE.value, StageStatus.SKIPPED.value}
-            for s in stages
-        )
-        project = self._project_repo.get_by_id(project_id)
+        project = self._project_repo.get_by_id(project_id) if stages else None
         if project is None:
             return
 
-        if all_completed:
-            project.status = ProjectStatus.COMPLETED.value
-            project.progress_percent = 100
+        percent = stage_completion_percent(stages)
+        if percent == 100:
+            self._complete_project(project, project_id)
+        elif not project.progress_percent:
+            project.progress_percent = percent
             self._project_repo.update(project)
-            if self._activity_logs is not None:
-                self._activity_logs.create(
-                    project_id=project_id,
-                    action="PROJECT_COMPLETED",
-                    summary="Tüm süreç aşamaları tamamlandığı için proje otomatik olarak tamamlandı durumuna getirildi.",
-                    entity_type="project",
-                    entity_id=project_id,
-                )
-            logger.info("Tüm aşamaları tamamlanan proje otomatik tamamlandı ve ilerleme %%100 yapıldı: id=%d", project_id)
-        elif project.progress_percent == 0 or project.progress_percent is None:
-            done_stages = sum(1 for s in stages if s.status in {StageStatus.DONE.value, StageStatus.SKIPPED.value})
-            if len(stages) > 0:
-                project.progress_percent = round((done_stages / len(stages)) * 100)
-                self._project_repo.update(project)
+
+    def _complete_project(self, project: Project, project_id: int) -> None:
+        if self._project_repo is None:
+            return
+        project.status = ProjectStatus.COMPLETED.value
+        project.progress_percent = 100
+        self._project_repo.update(project)
+        self._log_project_activity(
+            project_id,
+            "PROJECT_COMPLETED",
+            "Tüm süreç aşamaları tamamlandığı için proje otomatik olarak tamamlandı durumuna getirildi.",
+        )
+        logger.info("Project auto-completed because all stages are finished: id=%d", project_id)

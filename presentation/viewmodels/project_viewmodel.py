@@ -244,7 +244,24 @@ class ProjectViewModel(QObject):
             self._event_bus.publish("toast.show", message="Proje başlığı boş olamaz", type_="danger")  # l10n: data
             return
 
-        kwargs = {
+        fields = self._form_fields(data)
+        is_edit = self._dialog_mode == "edit" and self._dialog_project_id != 0
+        if is_edit:
+            saved = self._controller.update_project(self._dialog_project_id, title=title, **fields)
+        else:
+            saved = self._controller.create_project(title=title, **fields)
+        # Hata toast'ı controller sinyalinden gelir; diyalog açık kalır ki girilenler kaybolmasın.
+        if not saved:
+            return
+        message = "Proje güncellendi" if is_edit else "Proje oluşturuldu"  # l10n: data
+        self._event_bus.publish("toast.show", message=message, type_="success")
+        self.closeDialog()
+        self.loadProjects()
+
+    @staticmethod
+    def _form_fields(data: dict[str, Any]) -> dict[str, Any]:
+        """Diyalog alanlarını servisin beklediği proje alanlarına eşler."""
+        return {
             "short_description": data.get("description", ""),
             "status": data.get("status", "PLANNED"),
             "priority": data.get("priority", "MEDIUM"),
@@ -255,16 +272,6 @@ class ProjectViewModel(QObject):
             "github_url": data.get("github_repo", ""),
             "docs_url": data.get("local_path", ""),
         }
-
-        if self._dialog_mode == "edit" and self._dialog_project_id != 0:
-            self._controller.update_project(self._dialog_project_id, title=title, **kwargs)
-            self._event_bus.publish("toast.show", message="Proje güncellendi", type_="success")  # l10n: data
-        else:
-            self._controller.create_project(title=title, **kwargs)
-            self._event_bus.publish("toast.show", message="Proje oluşturuldu", type_="success")  # l10n: data
-
-        self.closeDialog()
-        self.loadProjects()
 
     @Slot(int)
     def deleteProject(self, project_id: int) -> None:

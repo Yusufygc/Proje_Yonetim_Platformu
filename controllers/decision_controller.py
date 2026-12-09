@@ -6,6 +6,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from core.events.event_bus import EventBus
 from core.workers.worker import Worker
 from domain.dtos.forms import DecisionCreateDTO, DecisionUpdateDTO
@@ -41,55 +42,40 @@ class DecisionController(QObject):
         worker.signals.error.connect(_on_error)
         worker.start()
 
-    def create_decision(self, project_id: int, title: str, decision: str, **kwargs: Any) -> None:
-        try:
-            dto = DecisionCreateDTO(
-                project_id=project_id,
-                title=title,
-                decision=decision,
-                values=kwargs,
-            )
-            record = self._service.create_decision(
-                dto.project_id,
-                dto.title,
-                dto.decision,
-                **dto.values,
-            )
-            self.decision_created.emit(record)
-            EventBus.instance().publish(
-                "decision.created",
-                decision_id=record.id,
-                project_id=record.project_id,
-                decision=record,
-            )
-        except ValueError as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Decision could not be created: %s", exc)
-            self.error_occurred.emit("Karar olusturulurken hata olustu.")
+    @reports_errors("Karar oluşturulurken hata oluştu.", fallback=False)
+    def create_decision(self, project_id: int, title: str, decision: str, **kwargs: Any) -> bool:
+        dto = DecisionCreateDTO(
+            project_id=project_id,
+            title=title,
+            decision=decision,
+            values=kwargs,
+        )
+        record = self._service.create_decision(dto.project_id, dto.title, dto.decision, **dto.values)
+        self.decision_created.emit(record)
+        EventBus.instance().publish(
+            "decision.created",
+            decision_id=record.id,
+            project_id=record.project_id,
+            decision=record,
+        )
+        return True
 
-    def update_decision(self, decision_id: int, **kwargs: Any) -> None:
-        try:
-            dto = DecisionUpdateDTO(values=kwargs)
-            record = self._service.update_decision(decision_id, **dto.values)
-            self.decision_updated.emit(record)
-            EventBus.instance().publish(
-                "decision.updated",
-                decision_id=record.id,
-                project_id=record.project_id,
-                decision=record,
-            )
-        except ValueError as exc:
-            self.error_occurred.emit(str(exc))
-        except Exception as exc:
-            logger.error("Decision could not be updated: %s", exc)
-            self.error_occurred.emit("Karar guncellenirken hata olustu.")
+    @reports_errors("Karar güncellenirken hata oluştu.", fallback=False)
+    def update_decision(self, decision_id: int, **kwargs: Any) -> bool:
+        dto = DecisionUpdateDTO(values=kwargs)
+        record = self._service.update_decision(decision_id, **dto.values)
+        self.decision_updated.emit(record)
+        EventBus.instance().publish(
+            "decision.updated",
+            decision_id=record.id,
+            project_id=record.project_id,
+            decision=record,
+        )
+        return True
 
-    def delete_decision(self, decision_id: int) -> None:
-        try:
-            self._service.delete_decision(decision_id)
-            self.decision_deleted.emit(decision_id)
-            EventBus.instance().publish("decision.deleted", decision_id=decision_id)
-        except Exception as exc:
-            logger.error("Decision could not be deleted: %s", exc)
-            self.error_occurred.emit("Karar silinirken hata olustu.")
+    @reports_errors("Karar silinirken hata oluştu.", fallback=False)
+    def delete_decision(self, decision_id: int) -> bool:
+        self._service.delete_decision(decision_id)
+        self.decision_deleted.emit(decision_id)
+        EventBus.instance().publish("decision.deleted", decision_id=decision_id)
+        return True

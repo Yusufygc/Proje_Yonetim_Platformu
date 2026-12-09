@@ -54,7 +54,7 @@ class TaskService:
 
     def create_task(self, project_id: int, title: str, **kwargs: Any) -> Task:
         if not str(title).strip():
-            raise TaskValidationError("Gorev basligi bos olamaz.")
+            raise TaskValidationError("Görev başlığı boş olamaz.")
         parent_task_id = kwargs.get("parent_task_id")
         if parent_task_id is not None:
             self._validate_parent(project_id, int(parent_task_id))
@@ -63,9 +63,9 @@ class TaskService:
             kwargs["order_index"] = self._repo.first_order_index(project_id, parent_id)
         task = Task(project_id=project_id, title=str(title).strip(), **kwargs)
         created = self._repo.create(task)
-        self._log(project_id, "TASK_CREATED", f"{created.title} gorevi olusturuldu.", "task", created.id)
+        self._log(project_id, "TASK_CREATED", f"{created.title} görevi oluşturuldu.", "task", created.id)
         self.recalculate_hierarchy(project_id)
-        logger.info("Gorev olusturuldu: id=%d title='%s'", created.id, created.title)
+        logger.info("Task created: id=%d title='%s'", created.id, created.title)
         return created
 
     def _assert_status_editable(self, task: Task, new_status: str) -> None:
@@ -95,13 +95,13 @@ class TaskService:
         self._log(
             updated.project_id,
             "TASK_UPDATED",
-            f"{updated.title} gorevi guncellendi.",
+            f"{updated.title} görevi güncellendi.",
             "task",
             updated.id,
             {"previous_status": old_status, "new_status": updated.status},
         )
         self.recalculate_hierarchy(updated.project_id)
-        logger.info("Gorev guncellendi: id=%d", task_id)
+        logger.info("Task updated: id=%d", task_id)
         return updated
 
     def toggle_status(self, task_id: int) -> Task:
@@ -115,12 +115,12 @@ class TaskService:
         self._log(
             updated.project_id,
             "TASK_COMPLETED" if updated.status == TaskStatus.DONE.value else "TASK_REOPENED",
-            f"{updated.title} gorevi durumu {updated.status} oldu.",
+            f"{updated.title} görevi durumu {updated.status} oldu.",
             "task",
             updated.id,
         )
         self.recalculate_hierarchy(updated.project_id)
-        logger.info("Gorev durumu degistirildi: id=%d status=%s", task_id, task.status)
+        logger.info("Task status changed: id=%d status=%s", task_id, task.status)
         return updated
 
     def delete_task(self, task_id: int) -> None:
@@ -128,7 +128,7 @@ class TaskService:
         project_id = task.project_id
         self._repo.delete(task_id)
         self.recalculate_hierarchy(project_id)
-        logger.info("Gorev silindi: id=%d", task_id)
+        logger.info("Task deleted: id=%d", task_id)
 
     def move_task(self, task_id: int, new_parent_task_id: int | None, new_order_index: int) -> Task:
         task = self.get_task(task_id)
@@ -149,7 +149,7 @@ class TaskService:
         self._log(
             updated.project_id,
             "TASK_MOVED",
-            f"{updated.title} gorevi tasindi.",
+            f"{updated.title} görevi taşındı.",
             "task",
             updated.id,
             {"parent_task_id": new_parent_task_id, "order_index": updated.order_index},
@@ -211,24 +211,24 @@ class TaskService:
     def add_checklist_item(self, task_id: int, text: str, order_index: int = 0) -> ChecklistItem:
         self.get_task(task_id)
         if not text.strip():
-            raise TaskValidationError("Checklist ogesi metni bos olamaz.")
+            raise TaskValidationError("Kontrol listesi öğesi metni boş olamaz.")
         item = ChecklistItem(task_id=task_id, text=text.strip(), order_index=order_index)
         created = self._repo.add_checklist_item(item)
         task = self.get_task(task_id)
-        self._log(task.project_id, "CHECKLIST_ITEM_CREATED", f"{task.title} gorevine checklist maddesi eklendi.", "task", task.id)
+        self._log(task.project_id, "CHECKLIST_ITEM_CREATED", f"{task.title} görevine kontrol listesi maddesi eklendi.", "task", task.id)
         self.recalculate_hierarchy(task.project_id)
         return created
 
     def toggle_checklist_item(self, item_id: int) -> ChecklistItem:
         item = self._repo.get_checklist_item(item_id)
         if item is None:
-            raise TaskValidationError(f"Checklist ogesi bulunamadi (id={item_id})")
+            raise TaskValidationError(f"Kontrol listesi öğesi bulunamadı (id={item_id})")
         item.is_done = not item.is_done
         item.completed_at = datetime.now(timezone.utc) if item.is_done else None
         updated = self._repo.update_checklist_item(item)
         task = self._repo.get_task_for_checklist_item(item_id)
         if task:
-            self._log(task.project_id, "CHECKLIST_ITEM_TOGGLED", f"{task.title} checklist maddesi guncellendi.", "task", task.id)
+            self._log(task.project_id, "CHECKLIST_ITEM_TOGGLED", f"{task.title} kontrol listesi maddesi güncellendi.", "task", task.id)
             self.recalculate_hierarchy(task.project_id)
         return updated
 
@@ -250,14 +250,14 @@ class TaskService:
 
     def _validate_parent(self, project_id: int, parent_task_id: int, task_id: int | None = None) -> None:
         if task_id is not None and parent_task_id == task_id:
-            raise TaskHierarchyError("Gorev kendi alt gorevi olamaz.")
+            raise TaskHierarchyError("Görev kendi alt görevi olamaz.")
         parent = self.get_task(parent_task_id)
         if parent.project_id != project_id:
-            raise TaskHierarchyError("Alt gorev yalnizca ayni proje icindeki bir goreve baglanabilir.")
+            raise TaskHierarchyError("Alt görev yalnızca aynı proje içindeki bir göreve bağlanabilir.")
         if task_id is not None:
             children = self._children_by_parent(self._repo.get_by_project(project_id))
             if parent_task_id in self._descendant_ids(task_id, children):
-                raise TaskHierarchyError("Gorev kendi alt soyuna tasinamaz.")
+                raise TaskHierarchyError("Görev kendi alt soyuna taşınamaz.")
 
     def _children_by_parent(self, tasks: list[Task]) -> dict[int, list[Task]]:
         children: dict[int, list[Task]] = {}

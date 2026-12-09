@@ -2,12 +2,26 @@
 Asenkron işlemler için Worker altyapısı.
 Main Thread'i (UI Thread) kilitlememek için ağır işlemler burada çalıştırılır.
 """
+import inspect
 import logging
 from typing import Any, Callable
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 
 logger = logging.getLogger(__name__)
+
+
+def _accepts_progress_callback(fn: Callable[..., Any]) -> bool:
+    """İşlevin `progress_callback` parametresi varsa True; partial/çağrılabilir nesnelerle de çalışır.
+
+    `__code__.co_varnames` yerel değişkenleri de içerir (yanlış pozitif) ve `functools.partial`
+    gibi çağrılabilirlerde hiç yoktur (AttributeError) — imza incelemesi ikisini de çözer.
+    """
+    try:
+        parameters = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return "progress_callback" in parameters
 
 
 class WorkerSignals(QObject):
@@ -43,7 +57,7 @@ class Worker(QRunnable):
     def run(self) -> None:
         """İşlemi arka planda çalıştırır."""
         try:
-            if "progress_callback" in self.fn.__code__.co_varnames:
+            if _accepts_progress_callback(self.fn):
                 self.kwargs["progress_callback"] = self.signals.progress.emit
 
             result = self.fn(*self.args, **self.kwargs)

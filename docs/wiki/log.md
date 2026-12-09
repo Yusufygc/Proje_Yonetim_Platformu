@@ -1,5 +1,14 @@
 # Wiki Kayıt Defteri
 
+## [2026-12-09] REVIEW | Metodoloji Denetimi: Hata Geri Bildirimi, Boyut Sınırları ve Bağımlılık Hijyeni
+- **Kullanıcıya görünen hatalar:** Yinelenen proje başlığı artık sessizce başarısız olmuyor; `ProjectService` benzersiz slug üretir (`slug_exists`, sonek döngüsü). Controller'lar `controllers/error_handling.py::reports_errors` dekoratörüyle iş hatalarını (`WARNING`) ve altyapı hatalarını (`ERROR`, yığın izi) ayırıp `error_occurred` ile bildirir; kaydetme metotları `bool` döner. `saveProject`, `saveIdea`, `saveTask` yalnızca başarıda toast gösterir ve diyaloğu kapatır (eskiden hata + başarı toast'ı birlikte çıkıp diyalog kapanıyordu).
+- **Türkçe metin:** `turkish_lower()` eklendi (`İ`/`I` doğru küçülür); `TaskService`/`forms.py` kullanıcıya görünen ve etkinlik günlüğü metinleri aksanlı yazıma döndü; `tests/test_ascii_turkish_texts.py` geri kaymayı yakalar.
+- **Boyut ve karmaşıklık:** `run_qml_app`, `create_project`, `EventBus.publish`, `DIContainer.bootstrap`, `setup_logging`, `_load_model`, `run_alembic_migrations`, `compute_relative_move`, `StageService`/`IdeaService` uzun metotları bölündü; rol tabloları (dispatch) if zincirlerinin yerini aldı; tema tercihleri `ThemePreferences` sınıfına taşındı (`prefs.theme.*`). Slot yüzeyi büyük ViewModel'ler (`TaskViewModel`, `ProjectViewModel`, `ProjectSubitemsViewModel`) QML sözleşmesini değiştireceği için bilinçli olarak ertelendi.
+- **Güvenlik:** `core/resource_target.py` kaynak adresini sınıflandırır; `openUrlOrPath` yalnızca http(s) adreslerini ve çalıştırılabilir olmayan mevcut yerel yolları açar (`tests/test_resource_target.py`).
+- **Bağımlılık hijyeni:** `requirements.txt` yalnızca çalışma zamanı; geliştirme araçları `requirements-dev.txt` ve `[dependency-groups]` altında; sürümün tek kaynağı `version.py` (`pyproject.toml` `dynamic = ["version"]`); CI artık `-c requirements-lock.txt` ile yayın hattıyla aynı sürümleri kurar.
+- **Diğer:** `Worker` artık `inspect.signature` ile `progress_callback` arar (`functools.partial` ve yerel değişken yanlış pozitifleri giderildi); aşama bazlı ilerleme kuralı `stage_completion_percent` içinde tekleşti; `VoiceInputButton`/`ProjectFilter` sabit renkleri tema belirteçlerine bağlandı.
+- Test kapsamı genişletildi: `tests/test_save_feedback.py`, `tests/test_stage_speech_theme.py`, `tests/test_resource_target.py`.
+
 ## [2026-11-26] UPDATE | Tanıtım videosu hattı eklendi
 `video/` altında kare yakalama (PySide6), Supertonic seslendirme ve Remotion kurgusu kuruldu; `pyproject.toml` içine `demo` bağımlılık grubu eklendi. Uygulama kodu değişmedi. Detay: [[tanitim-videosu]].
 

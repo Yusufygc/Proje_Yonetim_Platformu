@@ -132,7 +132,7 @@ import "../../components"
                                 return themeBridge.isDark ? Qt.rgba(0.39, 0.4, 0.95, 0.16) : Qt.rgba(0.39, 0.4, 0.95, 0.08);
                             }
                             if (projItem.hovered) {
-                                return themeBridge.isDark ? themeBridge.surfaceRaised : "#F1F5F9";
+                                return themeBridge.surfaceHover;
                             }
                             return "transparent";
                         }

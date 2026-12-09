@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from core.events.event_bus import EventBus
 from core.exceptions.base_exception import AppBaseException
 from services.stage_service import StageService
@@ -35,33 +36,27 @@ class StageController(QObject):
         # Yeni proje oluşturulunca otomatik varsayılan aşamaları üret
         self._event_bus.subscribe("project.created", self._on_project_created)
 
-    def load_stages(self, project_id: int) -> None:
-        try:
-            stages = self._service.get_stages(project_id)
-            self.stages_loaded.emit(stages)
-        except AppBaseException as exc:
-            logger.error("Aşamalar yüklenemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Aşamalar yüklenirken hata oluştu.", fallback=False)
+    def load_stages(self, project_id: int) -> bool:
+        stages = self._service.get_stages(project_id)
+        self.stages_loaded.emit(stages)
+        return True
 
-    def complete_stage(self, stage_id: int) -> None:
-        try:
-            stage = self._service.complete_stage(stage_id)
-            self.stage_updated.emit(stage)
-            self._event_bus.publish("stage.completed", stage_id=stage_id, project_id=stage.project_id)
-            self._event_bus.publish("project.updated", project_id=stage.project_id)
-        except AppBaseException as exc:
-            logger.error("Aşama tamamlanamadı: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Aşama tamamlanırken hata oluştu.", fallback=False)
+    def complete_stage(self, stage_id: int) -> bool:
+        stage = self._service.complete_stage(stage_id)
+        self.stage_updated.emit(stage)
+        self._event_bus.publish("stage.completed", stage_id=stage_id, project_id=stage.project_id)
+        self._event_bus.publish("project.updated", project_id=stage.project_id)
+        return True
 
-    def activate_stage(self, stage_id: int) -> None:
-        try:
-            stage = self._service.activate_stage(stage_id)
-            self.stage_updated.emit(stage)
-            self._event_bus.publish("stage.activated", stage_id=stage_id, project_id=stage.project_id)
-            self._event_bus.publish("project.updated", project_id=stage.project_id)
-        except AppBaseException as exc:
-            logger.error("Aşama aktif edilemedi: %s", exc)
-            self.error_occurred.emit(str(exc))
+    @reports_errors("Aşama etkinleştirilirken hata oluştu.", fallback=False)
+    def activate_stage(self, stage_id: int) -> bool:
+        stage = self._service.activate_stage(stage_id)
+        self.stage_updated.emit(stage)
+        self._event_bus.publish("stage.activated", stage_id=stage_id, project_id=stage.project_id)
+        self._event_bus.publish("project.updated", project_id=stage.project_id)
+        return True
 
     def _on_project_created(self, **kwargs: Any) -> None:
         project_id = kwargs.get("project_id")

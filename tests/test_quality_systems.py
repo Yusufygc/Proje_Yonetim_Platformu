@@ -136,3 +136,38 @@ def test_main_qml_when_registering_image_providers_should_add_each_instance_once
     registered = [line.split(",")[1].strip(" )") for line in source.splitlines() if "addImageProvider(" in line]
     assert registered
     assert len(registered) == len(set(registered))
+
+
+def test_worker_when_fn_is_partial_should_run_and_inject_progress_callback():
+    from functools import partial
+
+    from core.workers.worker import Worker
+
+    received: dict = {}
+
+    def job(factor, progress_callback=None):
+        received["cb"] = progress_callback
+        return factor * 2
+
+    worker = Worker(partial(job, 21))
+    results: list = []
+    worker.signals.result.connect(results.append)
+    worker.run()
+    assert results == [42]
+    assert received["cb"] is not None
+
+
+def test_worker_when_local_variable_named_progress_callback_should_not_inject():
+    from core.workers.worker import Worker
+
+    def job():
+        progress_callback = 1  # yerel değişken parametre değildir
+        return progress_callback
+
+    worker = Worker(job)
+    results: list = []
+    errors: list = []
+    worker.signals.result.connect(results.append)
+    worker.signals.error.connect(errors.append)
+    worker.run()
+    assert results == [1] and not errors

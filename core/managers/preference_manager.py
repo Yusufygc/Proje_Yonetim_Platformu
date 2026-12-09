@@ -13,6 +13,41 @@ from app import config
 logger = logging.getLogger(__name__)
 
 
+class ThemePreferences:
+    """Tema adı, açık/koyu mod ve mod başına seçili tema (slot) tercihleri."""
+
+    def __init__(self, settings: QSettings) -> None:
+        self._settings = settings
+
+    def save_theme(self, theme_name: str) -> None:
+        self._settings.setValue("ui/theme", theme_name)
+
+    def load_theme(self) -> str:
+        return str(self._settings.value("ui/theme", "dark"))
+
+    def save_dark_slot(self, theme_name: str) -> None:
+        self._settings.setValue("ui/dark_slot", theme_name)
+
+    def load_dark_slot(self) -> str:
+        return str(self._settings.value("ui/dark_slot", "dark"))
+
+    def save_light_slot(self, theme_name: str) -> None:
+        self._settings.setValue("ui/light_slot", theme_name)
+
+    def load_light_slot(self) -> str:
+        return str(self._settings.value("ui/light_slot", "light"))
+
+    def save_active_mode(self, mode: str) -> None:
+        self._settings.setValue("ui/active_mode", mode)
+
+    def load_active_mode(self) -> str:
+        value = self._settings.value("ui/active_mode")
+        if value is not None:
+            return str(value)
+        # Eski kurulumlardan göç: tema adından mod çıkar
+        return "light" if self.load_theme() == "light" else "dark"
+
+
 class PreferenceManager:
     """
     Kullanıcı tercihlerini OS kayıt defterine (Windows) veya INI'ye kaydeden Singleton.
@@ -27,6 +62,7 @@ class PreferenceManager:
         self._settings = QSettings(
             QSettings.defaultFormat(), QSettings.Scope.UserScope, config.APP_ORGANIZATION, config.APP_NAME
         )
+        self.theme = ThemePreferences(self._settings)
 
     @classmethod
     def instance(cls) -> "PreferenceManager":
@@ -55,12 +91,6 @@ class PreferenceManager:
                 return None
         return None
 
-    def save_theme(self, theme_name: str) -> None:
-        self._settings.setValue("ui/theme", theme_name)
-
-    def load_theme(self) -> str:
-        return str(self._settings.value("ui/theme", "dark"))
-
     def save_language(self, lang_code: str) -> None:
         self._settings.setValue("ui/language", lang_code)
 
@@ -72,30 +102,6 @@ class PreferenceManager:
 
     def load_sidebar_collapsed(self) -> bool:
         return bool(self._settings.value("ui/sidebar_collapsed", False))
-
-    # ── Tema Slot Sistemi ────────────────────────────────────────────────────
-
-    def save_dark_slot(self, theme_name: str) -> None:
-        self._settings.setValue("ui/dark_slot", theme_name)
-
-    def load_dark_slot(self) -> str:
-        return str(self._settings.value("ui/dark_slot", "dark"))
-
-    def save_light_slot(self, theme_name: str) -> None:
-        self._settings.setValue("ui/light_slot", theme_name)
-
-    def load_light_slot(self) -> str:
-        return str(self._settings.value("ui/light_slot", "light"))
-
-    def save_active_mode(self, mode: str) -> None:
-        self._settings.setValue("ui/active_mode", mode)
-
-    def load_active_mode(self) -> str:
-        value = self._settings.value("ui/active_mode")
-        if value is not None:
-            return str(value)
-        # Eski kurulumlardan göç: tema adından mod çıkar
-        return "light" if self.load_theme() == "light" else "dark"
 
     # ── Font Tercihleri ──────────────────────────────────────────────────────
 

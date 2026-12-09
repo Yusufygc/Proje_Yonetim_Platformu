@@ -74,12 +74,12 @@ class SettingsViewModel(QObject):
     def setMode(self, is_dark: bool) -> None:
         mode = "dark" if is_dark else "light"
         slot_theme = (
-            self._prefs.load_dark_slot()
+            self._prefs.theme.load_dark_slot()
             if is_dark
-            else self._prefs.load_light_slot()
+            else self._prefs.theme.load_light_slot()
         )
-        self._prefs.save_active_mode(mode)
-        self._prefs.save_theme(slot_theme)
+        self._prefs.theme.save_active_mode(mode)
+        self._prefs.theme.save_theme(slot_theme)
         self._theme.switch_theme(slot_theme)
         self.themeChanged.emit()
 
@@ -88,13 +88,13 @@ class SettingsViewModel(QObject):
         target = next((p for p in _THEME_PACKAGES if p["id"] == package_id), None)
         if not target:
             return
-        is_light = self._prefs.load_active_mode() == "light"
+        is_light = self._prefs.theme.load_active_mode() == "light"
         stem = target["light"] if is_light else target["dark"]
         if is_light:
-            self._prefs.save_light_slot(stem)
+            self._prefs.theme.save_light_slot(stem)
         else:
-            self._prefs.save_dark_slot(stem)
-        self._prefs.save_theme(stem)
+            self._prefs.theme.save_dark_slot(stem)
+        self._prefs.theme.save_theme(stem)
         self._theme.switch_theme(stem)
         self._active_package = package_id
         self.themeChanged.emit()
@@ -145,7 +145,7 @@ class SettingsViewModel(QObject):
 
     @Property(bool, notify=themeChanged)
     def isDark(self) -> bool:
-        return self._prefs.load_active_mode() != "light"
+        return self._prefs.theme.load_active_mode() != "light"
 
     @Property(str, notify=themeChanged)
     def activePackage(self) -> str:

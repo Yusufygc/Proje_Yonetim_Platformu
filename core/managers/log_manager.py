@@ -19,36 +19,33 @@ def setup_logging(log_file: Path, max_bytes: int, backup_count: int) -> None:
         fmt="%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
-
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.DEBUG)
 
-    existing_file = _find_marked_handler(root_logger, _FILE_HANDLER_MARKER)
-    if existing_file is None:
+    file_handler = _find_marked_handler(root_logger, _FILE_HANDLER_MARKER)
+    if file_handler is None:
         file_handler = RotatingFileHandler(
-            log_file,
-            maxBytes=max_bytes,
-            backupCount=backup_count,
-            encoding="utf-8",
+            log_file, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
         )
-        setattr(file_handler, _FILE_HANDLER_MARKER, True)
-        file_handler.setLevel(logging.DEBUG)
-        file_handler.setFormatter(formatter)
-        root_logger.addHandler(file_handler)
-    else:
-        existing_file.setFormatter(formatter)
-        existing_file.setLevel(logging.DEBUG)
+        _install_handler(root_logger, file_handler, _FILE_HANDLER_MARKER)
+    _configure_handler(file_handler, logging.DEBUG, formatter)
 
-    existing_console = _find_marked_handler(root_logger, _CONSOLE_HANDLER_MARKER)
-    if existing_console is None:
+    console_handler = _find_marked_handler(root_logger, _CONSOLE_HANDLER_MARKER)
+    if console_handler is None:
         console_handler = logging.StreamHandler(sys.stdout)
-        setattr(console_handler, _CONSOLE_HANDLER_MARKER, True)
-        console_handler.setLevel(logging.WARNING)
-        console_handler.setFormatter(formatter)
-        root_logger.addHandler(console_handler)
-    else:
-        existing_console.setFormatter(formatter)
-        existing_console.setLevel(logging.WARNING)
+        _install_handler(root_logger, console_handler, _CONSOLE_HANDLER_MARKER)
+    _configure_handler(console_handler, logging.WARNING, formatter)
+
+
+def _install_handler(root_logger: logging.Logger, handler: logging.Handler, marker: str) -> None:
+    # İşaret, setup_logging'in tekrar çağrılmasında aynı handler'ın yeniden bulunmasını sağlar.
+    setattr(handler, marker, True)
+    root_logger.addHandler(handler)
+
+
+def _configure_handler(handler: logging.Handler, level: int, formatter: logging.Formatter) -> None:
+    handler.setLevel(level)
+    handler.setFormatter(formatter)
 
 
 def install_global_exception_hook(show_dialog: bool = True) -> None:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import (
@@ -104,56 +105,11 @@ class TaskListModel(QAbstractListModel):
         if not index.isValid() or not (0 <= index.row() < len(self._flattened)):
             return None
         item = self._flattened[index.row()]
-        t = item.task
-        return self._extract_role_data(item, t, role)
+        return self._extract_role_data(item, role)
 
-    def _extract_role_data(self, item: TaskItemData, t: Task, role: int) -> Any:
-        if role == self.TaskIdRole:
-            return t.id
-        if role == self.ParentIdRole:
-            return t.parent_task_id or 0
-        if role == self.ProjectIdRole:
-            return t.project_id
-        if role == self.TitleRole:
-            return t.title
-        if role == self.DescriptionRole:
-            return t.description or ""
-        if role == self.StatusRole:
-            return t.status
-        if role == self.PriorityRole:
-            return t.priority
-        if role == self.TaskTypeRole:
-            return t.task_type
-        if role == self.LevelRole:
-            return item.level
-        if role == self.WbsCodeRole:
-            return item.wbs_code
-        if role == self.HasChildrenRole:
-            return item.has_children
-        if role == self.IsExpandedRole:
-            return item.is_expanded
-        return self._extract_checklist_and_date(t, role)
-
-    def _extract_checklist_and_date(self, t: Task, role: int) -> Any:
-        items = t.checklist_items or []
-        if role == self.ChecklistTotalRole:
-            return len(items)
-        if role == self.ChecklistDoneRole:
-            return sum(1 for c in items if c.is_done)
-        if role == self.ChecklistItemsRole:
-            return [
-                {"id": c.id or 0, "text": c.text, "isDone": bool(c.is_done)}
-                for c in sorted(items, key=lambda c: (c.order_index or 0, c.id or 0))
-            ]
-        if role == self.IsChecklistExpandedRole:
-            return t.id in self._checklist_expanded
-        if role == self.DueDateRole:
-            return t.due_date.isoformat() if t.due_date else ""
-        if role == self.EstimatedMinutesRole:
-            return t.estimated_minutes or 0
-        if role == self.SpentMinutesRole:
-            return t.spent_minutes or 0
-        return None
+    def _extract_role_data(self, item: TaskItemData, role: int) -> Any:
+        extractor = _ROLE_EXTRACTORS.get(role)
+        return extractor(self, item) if extractor is not None else None
 
     def set_tasks(self, tasks: list[Task]) -> None:
         """Yeni görev listesini yükler ve WBS ağacını yeniden kurar."""
@@ -270,6 +226,21 @@ class TaskListModel(QAbstractListModel):
         self.endResetModel()
         self.countChanged.emit()
 
+    def _resolve_expanded(
+        self, node: Task, has_children: bool, children_map: dict[Optional[int], list[Task]]
+    ) -> bool:
+        """Düğümün açık/kapalı durumunu kullanıcı tercihine, tamamlanma durumuna ve aramaya göre belirler."""
+        if node.id in self._expanded_overrides:
+            is_expanded = self._expanded_overrides[node.id]
+        else:
+            # Alt görevleri olup da kendisi dahil tüm alt görevler bittiyse varsayılan olarak kapalı kalsın
+            is_expanded = not (has_children and self._is_subtree_all_done(node, children_map))
+
+        # Arama sorgusu varsa ve alt görevlerden biri eşleşiyorsa görünür olması için zorunlu aç
+        if self._search_query and has_children and self._any_child_matches(node, children_map):
+            return True
+        return is_expanded
+
     def _traverse_node(
         self,
         node: Task,
@@ -279,20 +250,7 @@ class TaskListModel(QAbstractListModel):
     ) -> None:
         children = children_map.get(node.id, [])
         has_children = len(children) > 0
-
-        # Genişletilme durumu
-        if node.id in self._expanded_overrides:
-            is_expanded = self._expanded_overrides[node.id]
-        else:
-            # Alt görevleri olup da kendisi dahil tüm alt görevler bittiyse varsayılan olarak kapalı kalsın
-            if has_children and self._is_subtree_all_done(node, children_map):
-                is_expanded = False
-            else:
-                is_expanded = True
-
-        # Arama sorgusu varsa ve alt görevlerden biri eşleşiyorsa görünür olması için zorunlu aç
-        if self._search_query and has_children and self._any_child_matches(node, children_map):
-            is_expanded = True
+        is_expanded = self._resolve_expanded(node, has_children, children_map)
 
         # Filtreye uyuyorsa veya alt görevlerinden biri filtreye uyuyorsa ekle
         if self._matches_filters(node) or self._any_child_matches(node, children_map):
@@ -312,3 +270,33 @@ class TaskListModel(QAbstractListModel):
             if self._matches_filters(c) or self._any_child_matches(c, children_map):
                 return True
         return False
+
+
+def _checklist_payload(task: Task) -> list[dict[str, Any]]:
+    """Checklist maddelerini sıra indeksine göre QML'in beklediği sözlük listesine çevirir."""
+    ordered = sorted(task.checklist_items or [], key=lambda c: (c.order_index or 0, c.id or 0))
+    return [{"id": c.id or 0, "text": c.text, "isDone": bool(c.is_done)} for c in ordered]
+
+
+# Rol → değer çıkarıcı tablosu: yeni rol eklemek tek satırdır, if zinciri büyümez.
+_ROLE_EXTRACTORS: dict[int, Callable[[TaskListModel, TaskItemData], Any]] = {
+    TaskListModel.TaskIdRole: lambda m, i: i.task.id,
+    TaskListModel.ParentIdRole: lambda m, i: i.task.parent_task_id or 0,
+    TaskListModel.ProjectIdRole: lambda m, i: i.task.project_id,
+    TaskListModel.TitleRole: lambda m, i: i.task.title,
+    TaskListModel.DescriptionRole: lambda m, i: i.task.description or "",
+    TaskListModel.StatusRole: lambda m, i: i.task.status,
+    TaskListModel.PriorityRole: lambda m, i: i.task.priority,
+    TaskListModel.TaskTypeRole: lambda m, i: i.task.task_type,
+    TaskListModel.LevelRole: lambda m, i: i.level,
+    TaskListModel.WbsCodeRole: lambda m, i: i.wbs_code,
+    TaskListModel.HasChildrenRole: lambda m, i: i.has_children,
+    TaskListModel.IsExpandedRole: lambda m, i: i.is_expanded,
+    TaskListModel.ChecklistTotalRole: lambda m, i: len(i.task.checklist_items or []),
+    TaskListModel.ChecklistDoneRole: lambda m, i: sum(1 for c in i.task.checklist_items or [] if c.is_done),
+    TaskListModel.ChecklistItemsRole: lambda m, i: _checklist_payload(i.task),
+    TaskListModel.IsChecklistExpandedRole: lambda m, i: i.task.id in m._checklist_expanded,
+    TaskListModel.DueDateRole: lambda m, i: i.task.due_date.isoformat() if i.task.due_date else "",
+    TaskListModel.EstimatedMinutesRole: lambda m, i: i.task.estimated_minutes or 0,
+    TaskListModel.SpentMinutesRole: lambda m, i: i.task.spent_minutes or 0,
+}

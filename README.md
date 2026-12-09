@@ -163,10 +163,12 @@ source .venv/bin/activate
 #### 3. Bağımlılıkları yükle
 
 ```bash
-pip install -e .
+pip install -r requirements-dev.txt -c requirements-lock.txt
 ```
 
-Bu komut `pyproject.toml` içindeki tüm bağımlılıkları yükler.
+Bu komut çalışma zamanı bağımlılıklarını (`requirements.txt`) ve geliştirme araçlarını (ruff, mypy, pytest)
+yükler; `-c requirements-lock.txt` geçişli paketleri CI ve yayın hattıyla aynı sürümlere sabitler.
+Yalnızca uygulamayı çalıştırmak için `pip install -r requirements.txt` yeterlidir.
 
 #### 4. Sesli komut modelini indir (opsiyonel)
 

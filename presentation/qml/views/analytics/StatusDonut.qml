@@ -69,9 +69,12 @@ AppCard {
                             var item = root.statuses[i]
                             if (item.value === 0) continue
                             var sweep = item.value / root.total * 2 * Math.PI
+                            // Boşluk dilimden büyük olursa bitiş açısı başlangıcın gerisine düşer ve Canvas
+                            // neredeyse tam daire çizip önceki dilimlerin rengini ezer; bu yüzden boşluk kısılır.
+                            var segGap = Math.min(gap, sweep / 2)
                             ctx.strokeStyle = item.color
                             ctx.beginPath()
-                            ctx.arc(cx, cy, radius, angle + gap / 2, angle + sweep - gap / 2)
+                            ctx.arc(cx, cy, radius, angle + segGap / 2, angle + sweep - segGap / 2)
                             ctx.stroke()
                             angle += sweep
                         }

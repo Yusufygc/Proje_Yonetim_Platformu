@@ -1,13 +1,11 @@
 """
 SearchController - UI ile SearchService arasındaki haberleşmeyi sağlar.
 """
-import logging
 
 from PySide6.QtCore import QObject, Signal
 
+from controllers.error_handling import reports_errors
 from services.search_service import SearchService
-
-logger = logging.getLogger(__name__)
 
 
 class SearchController(QObject):
@@ -19,10 +17,8 @@ class SearchController(QObject):
         super().__init__()
         self._service = service
 
-    def perform_search(self, query: str) -> None:
-        try:
-            results = self._service.search_all(query)
-            self.search_completed.emit(results)
-        except Exception as e:
-            logger.exception("Arama sırasında hata: %s", e)
-            self.error_occurred.emit(f"Arama başarısız: {e}")
+    @reports_errors("Arama sırasında hata oluştu.", fallback=False)
+    def perform_search(self, query: str) -> bool:
+        results = self._service.search_all(query)
+        self.search_completed.emit(results)
+        return True

@@ -11,7 +11,9 @@ from typing import Any, Optional
 from PySide6.QtCore import QObject, Signal, Slot
 
 from app.di_container import DIContainer
+from core.resource_target import TargetKind, classify_target
 from domain.models.attachment import Attachment
+from presentation.utils.i18n import tr
 from presentation.viewmodels.error_reporting import forward_errors_to_toast
 from presentation.viewmodels.project_viewmodel import ProjectViewModel
 from presentation.viewmodels.qt_properties import variant_list_property
@@ -234,10 +236,15 @@ class ProjectSubitemsViewModel(QObject):
 
     @Slot(str)
     def openUrlOrPath(self, target: str) -> None:
-        if not target:
+        kind = classify_target(target)
+        if kind is TargetKind.REJECTED:
+            if target.strip():
+                logger.warning("Resource target rejected as unsafe or missing")
+                self._event_bus.publish(
+                    "toast.show", message=tr("resource_open_rejected", "Resource could not be opened"), type_="info"
+                )
             return
-        if target.startswith("http://") or target.startswith("https://"):
-            webbrowser.open(target)
-            return
-        if os.path.exists(target) and sys.platform == "win32":
-            os.startfile(target)
+        if kind is TargetKind.WEB_URL:
+            webbrowser.open(target.strip())
+        elif sys.platform == "win32":
+            os.startfile(target.strip())

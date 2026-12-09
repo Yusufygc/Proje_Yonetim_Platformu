@@ -256,7 +256,7 @@
   "analytics_panel_flow_title": "Created and Completed Tasks",
   "analytics_flow_created": "Created",
   "analytics_flow_completed": "Completed",
-  "analytics_flow_net": "Net backlog",
+  "analytics_flow_gain": "Net gain",
   "analytics_panel_heatmap_title": "Activity (Last 12 Weeks)",
   "analytics_heatmap_less": "Less",
   "analytics_heatmap_more": "More",
@@ -265,5 +265,6 @@
   "analytics_wd_fri": "Fri",
   "analytics_panel_status_title": "Task Status",
   "analytics_status_total": "Total",
-  "task_checklist_toggle_tip": "Toggle checklist items"
+  "task_checklist_toggle_tip": "Toggle checklist items",
+  "resource_open_rejected": "This resource could not be opened: the address is invalid, missing or not safe."
 }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import (
@@ -66,20 +67,8 @@ class MemoListModel(QAbstractListModel):
     def data(self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         if not index.isValid() or not (0 <= index.row() < len(self._filtered_memos)):
             return None
-        m = self._filtered_memos[index.row()]
-        if role == self.IdRole:
-            return m.id
-        if role == self.TitleRole:
-            return m.title
-        if role == self.BodyRole:
-            return _clean_body_markdown(m.body)
-        if role == self.DrawingDataRole:
-            return m.drawing_data or ""
-        if role == self.SortOrderRole:
-            return m.sort_order
-        if role == self.UpdatedAtRole:
-            return m.updated_at.strftime("%d.%m.%Y %H:%M") if m.updated_at else ""
-        return None
+        extractor = _ROLE_EXTRACTORS.get(role)
+        return extractor(self._filtered_memos[index.row()]) if extractor is not None else None
 
     def set_memos(self, memos: list[Memo]) -> None:
         self._all_memos = list(memos)
@@ -102,3 +91,14 @@ class MemoListModel(QAbstractListModel):
             ]
         self.endResetModel()
         self.countChanged.emit()
+
+
+# Rol → alan çıkarıcı tablosu: yeni rol eklemek tek satırdır, if zinciri büyümez.
+_ROLE_EXTRACTORS: dict[int, Callable[[Memo], Any]] = {
+    MemoListModel.IdRole: lambda m: m.id,
+    MemoListModel.TitleRole: lambda m: m.title,
+    MemoListModel.BodyRole: lambda m: _clean_body_markdown(m.body),
+    MemoListModel.DrawingDataRole: lambda m: m.drawing_data or "",
+    MemoListModel.SortOrderRole: lambda m: m.sort_order,
+    MemoListModel.UpdatedAtRole: lambda m: m.updated_at.strftime("%d.%m.%Y %H:%M") if m.updated_at else "",
+}

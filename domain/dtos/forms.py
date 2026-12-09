@@ -13,7 +13,7 @@ class ProjectCreateDTO:
     def __post_init__(self) -> None:
         self.title = self.title.strip()
         if not self.title:
-            raise ValueError("Proje basligi bos olamaz.")
+            raise ValueError("Proje başlığı boş olamaz.")
 
 
 @dataclass(slots=True)
@@ -29,7 +29,7 @@ class IdeaCreateDTO:
     def __post_init__(self) -> None:
         self.title = self.title.strip()
         if not self.title:
-            raise ValueError("Fikir basligi bos olamaz.")
+            raise ValueError("Fikir başlığı boş olamaz.")
 
 
 @dataclass(slots=True)
@@ -46,7 +46,7 @@ class TaskCreateDTO:
     def __post_init__(self) -> None:
         self.title = self.title.strip()
         if not self.title:
-            raise ValueError("Gorev basligi bos olamaz.")
+            raise ValueError("Görev başlığı boş olamaz.")
 
 
 @dataclass(slots=True)
@@ -65,9 +65,9 @@ class DecisionCreateDTO:
         self.title = self.title.strip()
         self.decision = self.decision.strip()
         if not self.title:
-            raise ValueError("Karar basligi bos olamaz.")
+            raise ValueError("Karar başlığı boş olamaz.")
         if not self.decision:
-            raise ValueError("Karar metni bos olamaz.")
+            raise ValueError("Karar metni boş olamaz.")
 
 
 @dataclass(slots=True)

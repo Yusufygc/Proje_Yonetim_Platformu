@@ -120,10 +120,11 @@ class TaskDialogViewModel(QObject):
             checklist_items = checklist_items.toVariant()
 
         if self._mode == "edit" and self._task_id != 0:
-            self._update_existing(title, fields, list(checklist_items) if has_checklist else None)
-        elif not self._create_new(title, fields, list(checklist_items or [])):
-            return
-        self.closeDialog()
+            saved = self._update_existing(title, fields, list(checklist_items) if has_checklist else None)
+        else:
+            saved = self._create_new(title, fields, list(checklist_items or []))
+        if saved:
+            self.closeDialog()
 
     # ── Yardımcılar ─────────────────────────────────────────────────────────
 
@@ -139,11 +140,14 @@ class TaskDialogViewModel(QObject):
         title: str,
         fields: dict[str, Any],
         checklist_items: list[Any] | None = None,
-    ) -> None:
-        self._task_controller.update_task(self._task_id, title=title, **fields)
+    ) -> bool:
+        """Görevi günceller; başarısızsa False döner (diyalog açık kalır, hata toast'ı controller'dan gelir)."""
+        if not self._task_controller.update_task(self._task_id, title=title, **fields):
+            return False
         if checklist_items is not None:
             self._sync_checklist_items(self._task_id, checklist_items)
         self._event_bus.publish("toast.show", message="Görev güncellendi", type_="success")  # l10n: data
+        return True
 
     def _create_new(self, title: str, fields: dict[str, Any], checklist_items: list[Any]) -> bool:
         """Görevi ve checklist maddelerini oluşturur; başarısızsa False döner (diyalog açık kalır)."""
@@ -175,18 +179,23 @@ class TaskDialogViewModel(QObject):
             if isinstance(raw, dict):
                 self._apply_dict_checklist_entry(task_id, raw, existing_by_id, kept_ids)
                 continue
-            text = str(raw).strip()
-            if not text:
-                continue
-            match = next((c for c in existing if c.text == text and c.id not in kept_ids), None)
-            if match is not None:
-                kept_ids.add(match.id)
-            else:
-                self._task_controller.add_checklist_item(task_id, text)
+            self._apply_text_checklist_entry(task_id, str(raw).strip(), existing, kept_ids)
 
         for item in existing:
             if item.id not in kept_ids:
                 self._task_controller.delete_checklist_item(item.id, task_id)
+
+    def _apply_text_checklist_entry(
+        self, task_id: int, text: str, existing: list[Any], kept_ids: set[int]
+    ) -> None:
+        """Düz metin maddeyi aynı metinli mevcut maddeyle eşler; eşleşme yoksa yeni madde ekler."""
+        if not text:
+            return
+        match = next((c for c in existing if c.text == text and c.id not in kept_ids), None)
+        if match is not None:
+            kept_ids.add(match.id)
+        else:
+            self._task_controller.add_checklist_item(task_id, text)
 
     def _apply_dict_checklist_entry(
         self,
