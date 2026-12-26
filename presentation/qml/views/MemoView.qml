@@ -9,6 +9,16 @@ Item {
     id: memoViewRoot
     anchors.fill: parent
 
+    property int pendingDeleteId: 0
+    property string pendingDeleteTitle: ""
+    property bool deleteConfirmVisible: false
+
+    function requestDeleteMemo(memoId, memoTitle) {
+        pendingDeleteId = memoId
+        pendingDeleteTitle = memoTitle || i18nBridge.tr("untitled_note", "İsimsiz Not")
+        deleteConfirmVisible = true
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacing.xl
@@ -42,6 +52,7 @@ Item {
                 id: searchInput
                 placeholder: i18nBridge.tr("memo_search_placeholder", "Notlarda ara...")
                 Layout.preferredWidth: 260
+                Layout.maximumWidth: 320
                 onTextChanged: {
                     if (memoViewModel) memoViewModel.setSearchQuery(text)
                 }
@@ -60,9 +71,11 @@ Item {
 
         // Ana İçerik: Bölünmüş Görünüm (SplitView)
         SplitView {
+            id: memoSplit
             Layout.fillWidth: true
             Layout.fillHeight: true
             orientation: Qt.Horizontal
+            clip: true
 
             handle: Rectangle {
                 implicitWidth: 8
@@ -78,10 +91,13 @@ Item {
 
             // Sol Panel: Yapışkan Notlar Listesi
             AppCard {
-                SplitView.preferredWidth: 340
-                SplitView.minimumWidth: 260
+                SplitView.fillWidth: false
+                SplitView.preferredWidth: 320
+                SplitView.minimumWidth: 240
+                SplitView.maximumWidth: Math.max(240, Math.min(420, Math.floor(memoSplit.width * 0.40)))
                 SplitView.fillHeight: true
                 padding: 10
+                clip: true
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -96,11 +112,21 @@ Item {
                         spacing: Theme.spacing.sm
                         boundsBehavior: Flickable.StopAtBounds
 
+                        property int hoveredMemoId: -1
+
+                        onVisibleChanged: {
+                            if (!visible) hoveredMemoId = -1
+                        }
+
                         ScrollBar.vertical: AppScrollBar {
                             id: memoScrollBar
                         }
 
-                        delegate: MemoCard {}
+                        delegate: MemoCard {
+                            onDeleteRequested: function(memoId, memoTitle) {
+                                memoViewRoot.requestDeleteMemo(memoId, memoTitle)
+                            }
+                        }
 
                         // Boş Durum
                         Item {
@@ -144,8 +170,107 @@ Item {
 
             // Sağ Panel: Zengin Metin ve Çizim Editörü
             MemoEditor {
+                id: memoEditor
                 SplitView.fillWidth: true
+                SplitView.minimumWidth: 440
                 SplitView.fillHeight: true
+                clip: true
+                onDeleteRequested: function(memoId, memoTitle) {
+                    memoViewRoot.requestDeleteMemo(memoId, memoTitle)
+                }
+            }
+        }
+    }
+
+    // Not Silme Onay Modalı
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.62)
+        visible: memoViewRoot.deleteConfirmVisible
+        z: 10000
+
+        Shortcut {
+            sequence: "Escape"
+            enabled: memoViewRoot.deleteConfirmVisible
+            onActivated: memoViewRoot.deleteConfirmVisible = false
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: memoViewRoot.deleteConfirmVisible = false
+        }
+
+        AppCard {
+            width: Math.min(440, parent.width - 48)
+            height: memoDelCol.implicitHeight + 40
+            anchors.centerIn: parent
+            padding: 20
+
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                id: memoDelCol
+                anchors.fill: parent
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.md
+
+                    AppIcon {
+                        name: "trash"
+                        size: 22
+                        color: themeBridge.danger
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    Text {
+                        text: i18nBridge.tr("memo_delete_title", "Notu Kalıcı Olarak Sil")
+                        font.pixelSize: Theme.typography.sizeH3
+                        font.weight: Theme.typography.weightBold
+                        color: themeBridge.textPrimary
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.35
+                    text: i18nBridge.tr(
+                        "memo_delete_confirm",
+                        "\"{title}\" notu kalıcı olarak silinecektir. Bu işlem geri alınamaz."
+                    ).replace("{title}", memoViewRoot.pendingDeleteTitle)
+                    font.pixelSize: Theme.typography.sizeBody
+                    color: themeBridge.textSecondary
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.sm
+
+                    Item { Layout.fillWidth: true }
+
+                    AppButton {
+                        text: i18nBridge.tr("action_cancel", "İptal")
+                        btnVariant: "secondary"
+                        onClicked: memoViewRoot.deleteConfirmVisible = false
+                    }
+
+                    AppButton {
+                        text: i18nBridge.tr("project_delete_confirm_btn", "Evet, Sil")
+                        btnVariant: "danger"
+                        onClicked: {
+                            var delId = memoViewRoot.pendingDeleteId
+                            memoViewRoot.deleteConfirmVisible = false
+                            if (memoViewModel && delId > 0) {
+                                memoEditor.prepareForDelete(delId)
+                                memoViewModel.deleteMemo(delId)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

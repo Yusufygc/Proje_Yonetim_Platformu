@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import "../../components"
 
@@ -18,13 +19,21 @@ AppCard {
         return m
     }
     // Dönem boyunca biten eksi açılan: pozitifse ekip yeni işten fazlasını bitirmiştir (kazanç).
-    readonly property int netGain: {
-        var net = 0
+    readonly property int totalCreated: {
+        var total = 0
         for (var i = 0; i < series.length; i++) {
-            net += series[i].completed - series[i].created
+            total += series[i].created
         }
-        return net
+        return total
     }
+    readonly property int totalCompleted: {
+        var total = 0
+        for (var i = 0; i < series.length; i++) {
+            total += series[i].completed
+        }
+        return total
+    }
+    readonly property int netGain: totalCompleted - totalCreated
     readonly property bool hasData: maxValue > 1 || (series.length > 0 && (series[0].created > 0 || series[0].completed > 0))
     // Çok sayıda etiket üst üste binmesin diye her k. etiket gösterilir.
     readonly property int labelStep: Math.max(1, Math.ceil(series.length / 8))
@@ -79,10 +88,24 @@ AppCard {
             }
 
             Text {
+                id: netGainText
                 text: i18nBridge.tr("analytics_flow_gain", "Net kazanç") + ": " + (root.netGain > 0 ? "+" : "") + root.netGain
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
                 color: root.netGain < 0 ? themeBridge.warning : themeBridge.success
+
+                MouseArea {
+                    id: netGainHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 250
+                    ToolTip.text: i18nBridge.tr("analytics_flow_completed", "Tamamlanan") + ": " + root.totalCompleted
+                                + "  ·  "
+                                + i18nBridge.tr("analytics_flow_created", "Açılan") + ": " + root.totalCreated
+                }
             }
         }
 

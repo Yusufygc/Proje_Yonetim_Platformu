@@ -55,6 +55,7 @@ Item {
                 id: searchInput
                 placeholder: i18nBridge.tr("ideas_search_placeholder", "Fikirlerde ara...")
                 Layout.preferredWidth: 260
+                Layout.maximumWidth: 320
                 onTextChanged: {
                     if (ideaViewModel) ideaViewModel.setSearchQuery(text)
                 }
@@ -123,9 +124,11 @@ Item {
 
         // Ana İçerik Bölünmüş Görünüm (SplitView)
         SplitView {
+            id: ideasSplit
             Layout.fillWidth: true
             Layout.fillHeight: true
             orientation: Qt.Horizontal
+            clip: true
 
             handle: Rectangle {
                 implicitWidth: 8
@@ -141,13 +144,16 @@ Item {
 
             // Sol Panel: Fikir Listesi
             AppCard {
-                SplitView.preferredWidth: 380
-                SplitView.minimumWidth: 300
+                SplitView.fillWidth: false
+                SplitView.preferredWidth: 360
+                SplitView.minimumWidth: 260
+                SplitView.maximumWidth: Math.max(260, Math.min(440, Math.floor(ideasSplit.width * 0.42)))
                 SplitView.fillHeight: true
+                padding: 10
+                clip: true
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: Theme.spacing.md
                     spacing: Theme.spacing.sm
 
                     ListView {
@@ -158,6 +164,12 @@ Item {
                         model: ideaViewModel ? ideaViewModel.ideaModel : null
                         spacing: Theme.spacing.sm
                         boundsBehavior: Flickable.StopAtBounds
+
+                        property int hoveredIdeaId: -1
+
+                        onVisibleChanged: {
+                            if (!visible) hoveredIdeaId = -1
+                        }
 
                         ScrollBar.vertical: AppScrollBar {
                             id: ideaScrollBar
@@ -212,7 +224,9 @@ Item {
             // Sağ Panel: Fikir Detay Paneli
             IdeaDetailPanel {
                 SplitView.fillWidth: true
+                SplitView.minimumWidth: 420
                 SplitView.fillHeight: true
+                clip: true
                 onDeleteRequested: function(ideaId, ideaTitle) {
                     ideasViewRoot.requestDeleteIdea(ideaId, ideaTitle)
                 }

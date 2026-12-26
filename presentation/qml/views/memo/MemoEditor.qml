@@ -6,12 +6,23 @@ import "../../theme"
 
 AppCard {
     id: root
+    padding: Theme.spacing.lg
+    clip: true
 
     property var memo: memoViewModel ? memoViewModel.selectedMemo : ({})
     property bool hasMemo: memo && memo.id !== undefined && memo.id !== 0
     property int currentTab: 0
     property int loadedMemoId: 0
     property bool _isLoadingMemo: false
+
+    signal deleteRequested(int memoId, string memoTitle)
+
+    function prepareForDelete(memoId) {
+        if (root.loadedMemoId === memoId) {
+            autoSaveTimer.stop()
+            root.loadedMemoId = 0
+        }
+    }
 
     Timer {
         id: autoSaveTimer
@@ -32,7 +43,6 @@ AppCard {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.spacing.lg
         spacing: Theme.spacing.md
 
         // Not Seçili Değilse Boş Durum
@@ -111,10 +121,9 @@ AppCard {
                     implicitWidth: 36
                     implicitHeight: 36
                     onClicked: {
-                        autoSaveTimer.stop()
-                        root.loadedMemoId = 0
-                        if (memoViewModel && root.hasMemo) {
-                            memoViewModel.deleteMemo(root.memo.id)
+                        if (root.hasMemo) {
+                            var displayTitle = titleInput.text.trim() || root.memo.title || i18nBridge.tr("untitled_note", "İsimsiz Not")
+                            root.deleteRequested(root.memo.id, displayTitle)
                         }
                     }
 
@@ -192,9 +201,9 @@ AppCard {
                     }
                 }
 
-                Item { Layout.fillWidth: true }
-
                 Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
                     text: memoViewModel && memoViewModel.selectedMemoUpdatedAt
                           ? (i18nBridge.tr("label_last_modified", "Son Değişiklik:") + " " + memoViewModel.selectedMemoUpdatedAt)
                           : ""
@@ -298,12 +307,14 @@ AppCard {
                     id: editScroll
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    contentWidth: availableWidth
                     clip: true
 
                     ScrollBar.vertical: AppScrollBar { }
 
                     TextArea {
                         id: bodyInput
+                        width: editScroll.availableWidth
                         placeholderText: i18nBridge.tr("memo_markdown_placeholder", "Notlarınızı Markdown formatında buraya yazın (örn: # Başlık, **kalın**, - liste)...")
                         color: themeBridge.textPrimary
                         font.pixelSize: Theme.typography.sizeBody
@@ -338,6 +349,7 @@ AppCard {
                 id: previewScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                contentWidth: availableWidth
                 clip: true
                 visible: root.currentTab === 1
 
@@ -345,7 +357,7 @@ AppCard {
 
                 Text {
                     id: markdownPreview
-                    width: previewScroll.availableWidth - 16
+                    width: Math.max(0, previewScroll.availableWidth - (previewScroll.contentHeight > previewScroll.height ? 12 : 0))
                     text: bodyInput.text.trim().length > 0 ? bodyInput.text : ("*" + i18nBridge.tr("memo_empty_preview", "Önizlenecek içerik bulunmuyor...") + "*")
                     textFormat: Text.MarkdownText
                     font.pixelSize: Theme.typography.sizeBody

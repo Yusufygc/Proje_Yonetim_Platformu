@@ -315,5 +315,10 @@
   "archive_no_match": "Aramayla eşleşen arşivlenmiş proje bulunamadı.",
   "search_quick_actions": "Hızlı Komutlar",
   "search_cmd_new_project": "Yeni Proje Oluştur",
-  "search_cmd_toggle_theme": "Temayı Değiştir (Açık / Koyu)"
+  "search_cmd_toggle_theme": "Temayı Değiştir (Açık / Koyu)",
+  "memo_delete_title": "Notu Kalıcı Olarak Sil",
+  "memo_delete_confirm": "\"{title}\" notu kalıcı olarak silinecektir. Bu işlem geri alınamaz.",
+  "stage_show_strip": "Aşamaları Göster",
+  "stage_hide_strip": "Aşamaları Gizle",
+  "summary_add_details_cta": "Problem tanımı, hedef kitle veya takvim ekle"
 }

@@ -12,8 +12,11 @@ Rectangle {
     radius: Theme.radius.medium
     clip: true
 
+    readonly property var ownerList: ListView.view
     property bool isSelected: memoViewModel ? memoViewModel.selectedMemoId === model.memoId : false
-    property bool isHovered: cardMouseArea.containsMouse
+    property bool isHovered: ownerList ? (ownerList.hoveredMemoId === model.memoId) : cardHover.hovered
+
+    signal deleteRequested(int memoId, string memoTitle)
 
     function getCleanSummary(raw) {
         if (!raw) return i18nBridge.tr("memo_empty_body", "Boş not...");
@@ -31,20 +34,29 @@ Rectangle {
 
     color: {
         if (isSelected) return Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.18 : 0.10);
-        if (isHovered) return themeBridge.surfaceRaised;
-        return themeBridge.surfaceAlt;
+        if (isHovered) return themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt;
+        return themeBridge.surface;
     }
 
     border.color: isSelected ? Theme.accent(themeBridge.currentTheme) : themeBridge.border
     border.width: isSelected ? 1.5 : 1
 
-    Behavior on border.color { ColorAnimation { duration: Theme.animation.fast } }
-    Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
+    HoverHandler {
+        id: cardHover
+        onHoveredChanged: {
+            if (!root.ownerList) return;
+            if (hovered) {
+                root.ownerList.hoveredMemoId = model.memoId;
+            } else if (root.ownerList.hoveredMemoId === model.memoId) {
+                root.ownerList.hoveredMemoId = -1;
+            }
+        }
+    }
 
     MouseArea {
         id: cardMouseArea
         anchors.fill: parent
-        hoverEnabled: true
+        hoverEnabled: false
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             if (memoViewModel) memoViewModel.selectMemo(model.memoId)
@@ -94,7 +106,7 @@ Rectangle {
                 opacity: isHovered ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.animation.fast } }
                 onClicked: {
-                    if (memoViewModel) memoViewModel.deleteMemo(model.memoId)
+                    root.deleteRequested(model.memoId, model.title || i18nBridge.tr("untitled_note", "İsimsiz Not"))
                 }
 
                 ToolTip.visible: hovered && isHovered

@@ -315,5 +315,10 @@
   "archive_no_match": "No archived projects match your search.",
   "search_quick_actions": "Quick Commands",
   "search_cmd_new_project": "Create New Project",
-  "search_cmd_toggle_theme": "Toggle Theme (Light / Dark)"
+  "search_cmd_toggle_theme": "Toggle Theme (Light / Dark)",
+  "memo_delete_title": "Delete Note Permanently",
+  "memo_delete_confirm": "Note \"{title}\" will be permanently deleted. This cannot be undone.",
+  "stage_show_strip": "Show Stages",
+  "stage_hide_strip": "Hide Stages",
+  "summary_add_details_cta": "Add problem statement, target audience or schedule"
 }

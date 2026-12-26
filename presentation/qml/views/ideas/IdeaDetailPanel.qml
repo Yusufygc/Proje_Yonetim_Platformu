@@ -6,6 +6,8 @@ import "../../theme"
 
 AppCard {
     id: root
+    padding: Theme.spacing.xl
+    clip: true
 
     property var idea: ideaViewModel ? ideaViewModel.selectedIdea : ({})
     property bool hasIdea: Boolean(idea && idea.id !== undefined && idea.id !== 0)
@@ -14,7 +16,6 @@ AppCard {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.spacing.xl
         spacing: Theme.spacing.lg
 
         // Fikir Seçili Değilse Boş Durum
@@ -61,6 +62,7 @@ AppCard {
                     font.weight: Theme.typography.weightBold
                     color: themeBridge.textPrimary
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 120
                     wrapMode: Text.WordWrap
                 }
 
@@ -97,6 +99,7 @@ AppCard {
                 id: detailScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                contentWidth: availableWidth
                 clip: true
 
                 ScrollBar.vertical: AppScrollBar {
@@ -104,7 +107,7 @@ AppCard {
                 }
 
                 ColumnLayout {
-                    width: detailScroll.availableWidth - 16
+                    width: Math.max(0, detailScroll.availableWidth - (detailScroll.contentHeight > detailScroll.height ? 12 : 0))
                     spacing: Theme.spacing.lg
 
                     // Problem
@@ -311,7 +314,7 @@ AppCard {
             // Alt Eylem Butonları
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacing.md
+                spacing: Theme.spacing.sm
 
                 AppButton {
                     text: i18nBridge.tr("action_delete", "Sil")
