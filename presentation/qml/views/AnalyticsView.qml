@@ -184,7 +184,7 @@ ScrollView {
                                 }
 
                                 Text {
-                                    text: modelData.value + " görev"
+                                    text: modelData.value + " " + i18nBridge.tr("analytics_tasks_unit", "görev")
                                     font.pixelSize: 12
                                     font.weight: Font.DemiBold
                                     color: themeBridge.textSecondary
@@ -258,7 +258,7 @@ ScrollView {
                                 }
 
                                 Text {
-                                    text: modelData.count + " görev"
+                                    text: modelData.count + " " + i18nBridge.tr("analytics_tasks_unit", "görev")
                                     font.pixelSize: 12
                                     font.weight: Font.DemiBold
                                     color: themeBridge.accentStart
@@ -283,7 +283,7 @@ ScrollView {
                                     }
                                     height: parent.height
                                     radius: 3
-                                    color: "#6366F1"
+                                    color: themeBridge.accentStart
                                 }
                             }
                         }

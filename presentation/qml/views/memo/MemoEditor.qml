@@ -77,12 +77,11 @@ AppCard {
             spacing: Theme.spacing.md
             visible: root.hasMemo
 
-            // Başlık Satırı & Sekmeler & Eylemler
+            // Satır 1: Geniş Başlık Girişi + Kaydet (ikincil, oto-kayıt var) + Sil
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacing.md
+                spacing: Theme.spacing.sm
 
-                // Başlık Girişi
                 AppTextInput {
                     id: titleInput
                     placeholder: i18nBridge.tr("memo_title_placeholder", "Not Başlığı...")
@@ -95,50 +94,22 @@ AppCard {
                     }
                 }
 
-                // Sekme Butonları (Düzenle / Önizleme / Çizim)
-                RowLayout {
-                    spacing: 4
-
-                    AppButton {
-                        text: i18nBridge.tr("tab_edit_note", "Düzenle")
-                        iconName: "pencil"
-                        btnVariant: root.currentTab === 0 ? "primary" : "secondary"
-                        onClicked: root.currentTab = 0
-                    }
-
-                    AppButton {
-                        text: i18nBridge.tr("tab_preview_note", "Önizleme")
-                        iconName: "eye"
-                        btnVariant: root.currentTab === 1 ? "primary" : "secondary"
-                        onClicked: root.currentTab = 1
-                    }
-
-                    AppButton {
-                        text: i18nBridge.tr("tab_drawing_note", "Çizim")
-                        iconName: "pen-tool"
-                        btnVariant: root.currentTab === 2 ? "primary" : "secondary"
-                        onClicked: root.currentTab = 2
-                    }
-                }
-
-                Rectangle { width: 1; height: 24; color: themeBridge.border }
-
-                // Kaydet Butonu
                 AppButton {
                     text: i18nBridge.tr("action_save", "Kaydet")
                     iconName: "check"
-                    btnVariant: "primary"
+                    btnVariant: "secondary"
+                    implicitHeight: 36
                     onClicked: {
                         autoSaveTimer.stop()
                         root.saveCurrentMemo()
                     }
                 }
 
-                // Sil Butonu
                 AppButton {
                     iconName: "trash-2"
                     btnVariant: "danger"
-                    implicitWidth: 34
+                    implicitWidth: 36
+                    implicitHeight: 36
                     onClicked: {
                         autoSaveTimer.stop()
                         root.loadedMemoId = 0
@@ -146,6 +117,90 @@ AppCard {
                             memoViewModel.deleteMemo(root.memo.id)
                         }
                     }
+
+                    ToolTip.visible: hovered
+                    ToolTip.text: i18nBridge.tr("action_delete", "Sil")
+                    ToolTip.delay: 350
+                }
+            }
+
+            // Satır 2: Segmentli Mod Seçici (Düzenle / Önizleme / Çizim) ve Son Değişiklik
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacing.md
+
+                Rectangle {
+                    Layout.preferredHeight: 34
+                    Layout.preferredWidth: modeSwitchRow.implicitWidth + 8
+                    radius: Theme.radius.medium
+                    color: themeBridge.surfaceAlt
+                    border.width: 1
+                    border.color: themeBridge.border
+
+                    Row {
+                        id: modeSwitchRow
+                        anchors.centerIn: parent
+                        spacing: 2
+
+                        Repeater {
+                            model: [
+                                { "idx": 0, "icon": "pencil", "label": i18nBridge.tr("tab_edit_note", "Düzenle") },
+                                { "idx": 1, "icon": "eye", "label": i18nBridge.tr("tab_preview_note", "Önizleme") },
+                                { "idx": 2, "icon": "pen-tool", "label": i18nBridge.tr("tab_drawing_note", "Çizim") }
+                            ]
+
+                            Rectangle {
+                                id: tabPill
+                                readonly property bool isActive: root.currentTab === modelData.idx
+                                width: tabPillRow.implicitWidth + 18
+                                height: 26
+                                radius: 6
+                                color: isActive ? themeBridge.surfaceRaised : (tabPillMouse.containsMouse ? themeBridge.hoverOverlay : "transparent")
+                                border.width: isActive ? 1 : 0
+                                border.color: themeBridge.border
+
+                                Row {
+                                    id: tabPillRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    AppIcon {
+                                        name: modelData.icon
+                                        size: 13
+                                        color: tabPill.isActive ? themeBridge.accentStart : themeBridge.textSecondary
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+
+                                    Text {
+                                        text: modelData.label
+                                        font.pixelSize: 12
+                                        font.weight: tabPill.isActive ? Font.DemiBold : Font.Normal
+                                        color: tabPill.isActive ? themeBridge.textPrimary : themeBridge.textSecondary
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: tabPillMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.currentTab = modelData.idx
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    text: memoViewModel && memoViewModel.selectedMemoUpdatedAt
+                          ? (i18nBridge.tr("label_last_modified", "Son Değişiklik:") + " " + memoViewModel.selectedMemoUpdatedAt)
+                          : ""
+                    font.pixelSize: Theme.typography.sizeSmall
+                    color: themeBridge.textMuted
+                    elide: Text.ElideLeft
                 }
             }
 
@@ -237,14 +292,6 @@ AppCard {
                     }
 
                     Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: memoViewModel && memoViewModel.selectedMemoUpdatedAt
-                              ? (i18nBridge.tr("label_last_modified", "Son Değişiklik:") + " " + memoViewModel.selectedMemoUpdatedAt)
-                              : ""
-                        font.pixelSize: Theme.typography.sizeSmall
-                        color: themeBridge.textMuted
-                    }
                 }
 
                 ScrollView {

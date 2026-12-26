@@ -303,31 +303,46 @@ Rectangle {
                 visible: model.taskType !== "TASK"
             }
 
-            // Öncelik Rozeti
-            AppBadge {
-                text: {
-                    if (model.priority === "CRITICAL") return i18nBridge.tr("priority_critical", "Kritik")
-                    if (model.priority === "HIGH") return i18nBridge.tr("priority_high", "Yüksek")
-                    if (model.priority === "LOW") return i18nBridge.tr("priority_low", "Düşük")
-                    return i18nBridge.tr("priority_medium", "Orta")
+            // Öncelik Rozeti (sabit genişlikli sütun hücresi)
+            Item {
+                Layout.preferredWidth: 76
+                Layout.fillHeight: true
+
+                AppBadge {
+                    text: {
+                        if (model.priority === "CRITICAL") return i18nBridge.tr("priority_critical", "Kritik")
+                        if (model.priority === "HIGH") return i18nBridge.tr("priority_high", "Yüksek")
+                        if (model.priority === "LOW") return i18nBridge.tr("priority_low", "Düşük")
+                        return i18nBridge.tr("priority_medium", "Orta")
+                    }
+                    variant: {
+                        if (model.priority === "CRITICAL") return "danger"
+                        if (model.priority === "HIGH") return "warning"
+                        if (model.priority === "LOW") return "neutral"
+                        return "info"
+                    }
+                    size: "sm"
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
                 }
-                variant: {
-                    if (model.priority === "CRITICAL") return "danger"
-                    if (model.priority === "HIGH") return "warning"
-                    if (model.priority === "LOW") return "neutral"
-                    return "info"
-                }
-                size: "sm"
             }
 
-            // Durum Rozeti
-            StatusIndicator {
-                status: model.status
+            // Durum Rozeti (sabit genişlikli sütun hücresi)
+            Item {
+                Layout.preferredWidth: 108
+                Layout.fillHeight: true
+
+                StatusIndicator {
+                    status: model.status
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
 
             // Hızlı Butonlar (Hover sırasında görünür)
             RowLayout {
-                spacing: 2
+                Layout.preferredWidth: 86
+                spacing: 4
                 opacity: isHovered || isSelected ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.animation.fast } }
 

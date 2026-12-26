@@ -283,35 +283,44 @@ Rectangle {
             width: parent.width
             height: 44
 
-            // Geniş modda tema satırı
+            // Geniş modda tema satırı (sağ / vurgu rengi = Koyu Tema açık)
             Row {
                 anchors.fill: parent
                 visible: !sidebarRoot.isCollapsed
                 spacing: 8
+
+                AppIcon {
+                    name: themeBridge.isDark ? "moon" : "sun"
+                    size: 15
+                    color: sidebarRoot.hasPatternTheme ? sidebarRoot.patternTextColor : themeBridge.sidebarText
+                    anchors.verticalCenter: parent.verticalCenter
+                }
 
                 Text {
                     text: themeBridge.isDark ? i18nBridge.tr("theme_dark", "Koyu Tema") : i18nBridge.tr("theme_light", "Açık Tema")
                     font.pixelSize: 12
                     color: sidebarRoot.hasPatternTheme ? sidebarRoot.patternTextColor : themeBridge.sidebarText
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 50
+                    width: parent.width - 75
                     elide: Text.ElideRight
                 }
 
-                // Switch
+                // Switch (sağda = Koyu Tema aktif, solda = Açık Tema aktif)
                 Rectangle {
                     width: 44
                     height: 24
                     radius: 12
-                    color: themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.accentStart
+                    color: themeBridge.isDark ? themeBridge.accentStart : Qt.rgba(1, 1, 1, 0.22)
                     anchors.verticalCenter: parent.verticalCenter
+
+                    Behavior on color { ColorAnimation { duration: 150 } }
 
                     Rectangle {
                         width: 18
                         height: 18
                         radius: 9
                         color: "#FFFFFF"
-                        x: themeBridge.isDark ? 3 : 23
+                        x: themeBridge.isDark ? 23 : 3
                         anchors.verticalCenter: parent.verticalCenter
                         Behavior on x { NumberAnimation { duration: 150 } }
                     }

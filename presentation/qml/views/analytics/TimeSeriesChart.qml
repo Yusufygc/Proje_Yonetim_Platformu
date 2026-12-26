@@ -32,18 +32,19 @@ AppCard {
                 visible: analyticsViewModel.timeSeries.length === 0
             }
 
-            // Bar Çubukları
-            Row {
+            // Bar Çubukları (tam genişliğe dağılan sütunlar; hafta etiketleri kesilmez)
+            RowLayout {
                 anchors.fill: parent
-                spacing: Math.max(4, (width - (analyticsViewModel.timeSeries.length * 36)) / Math.max(1, analyticsViewModel.timeSeries.length))
+                spacing: 4
                 visible: analyticsViewModel.timeSeries.length > 0
 
                 Repeater {
                     model: analyticsViewModel.timeSeries
 
                     Item {
-                        width: 36
-                        height: parent.height
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
 
                         property int val: modelData.value
                         property int maxVal: {
@@ -66,10 +67,10 @@ AppCard {
                                 height: parent.height - 24
 
                                 Rectangle {
-                                    width: 24
+                                    width: Math.min(28, Math.max(14, parent.width - 12))
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     anchors.bottom: parent.bottom
-                                    height: Math.max(4, (parent.height - 16) * (modelData.value / Math.max(1, maxVal)))
+                                    height: Math.max(4, (parent.height - 18) * (modelData.value / Math.max(1, maxVal)))
                                     radius: 4
                                     color: barMouse.containsMouse ? themeBridge.accentEnd : themeBridge.accentStart
 
@@ -94,9 +95,13 @@ AppCard {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                 }
+
+                                ToolTip.visible: barMouse.containsMouse
+                                ToolTip.text: modelData.label + ": " + modelData.value
+                                ToolTip.delay: 250
                             }
 
-                            // Etiket
+                            // Etiket (tam sütun genişliğini kullanır)
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.label

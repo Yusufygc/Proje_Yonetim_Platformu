@@ -260,6 +260,7 @@ def test_dashboard_viewmodel_when_data_exists_should_expose_task_and_idea_titles
     qapp.processEvents()
 
     assert [t["title"] for t in dvm.highPriorityTasks] == ["Acil görev"]
+    assert dvm.highPriorityTasks[0]["project_id"] == project.id
     idea = dvm.recentIdeas[0]
     assert idea["title"] == "Pano fikri"
     assert idea["created_at"] != ""
@@ -1348,6 +1349,122 @@ def test_task_viewmodel_move_task_relative_and_dialog_checklist_sync(
         ("Adım A", True),
         ("Adım C", False),
     ]
+
+
+def test_project_list_model_when_filtered_by_blocked_and_sorted_should_order_correctly(
+    qapp: QApplication,
+) -> None:
+    model = ProjectListModel(parent=qapp)
+    p1 = Project(id=1, title="Zeta", status="ACTIVE", priority="LOW", progress_percent=20)
+    p2 = Project(id=2, title="Alpha", status="BLOCKED", priority="CRITICAL", progress_percent=60)
+    p3 = Project(id=3, title="İnci", status="ACTIVE", priority="HIGH", progress_percent=90)
+    model.set_projects([p1, p2, p3])
+
+    assert model.totalCount == 3
+    assert model.statusCounts["ALL"] == 3
+    assert model.statusCounts["ACTIVE"] == 2
+    assert model.statusCounts["BLOCKED"] == 1
+    assert model.statusCounts["PLANNED"] == 0
+
+    model.setStatusFilter("BLOCKED")
+    assert model.count == 1
+    assert model.data(model.index(0, 0), ProjectListModel.TitleRole) == "Alpha"
+
+    model.setStatusFilter("ALL")
+    model.setSortBy("priority")
+    assert [model.data(model.index(i, 0), ProjectListModel.TitleRole) for i in range(3)] == [
+        "Alpha",
+        "İnci",
+        "Zeta",
+    ]
+
+    model.setSortBy("progress_desc")
+    assert [model.data(model.index(i, 0), ProjectListModel.TitleRole) for i in range(3)] == [
+        "İnci",
+        "Alpha",
+        "Zeta",
+    ]
+
+    model.setSortBy("title_asc")
+    assert [model.data(model.index(i, 0), ProjectListModel.TitleRole) for i in range(3)] == [
+        "Alpha",
+        "İnci",
+        "Zeta",
+    ]
+
+
+def test_project_viewmodel_when_tasks_have_hierarchy_should_flatten_in_tree_order(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    from PySide6.QtCore import QThreadPool
+
+    project = container.services.project.create_project(title="Hiyerarşi Projesi")
+    parent = container.services.task.create_task(project.id, "Ana Grup", status="IN_PROGRESS")
+    child_a = container.services.task.create_task(
+        project.id, "Alt A", parent_task_id=parent.id, status="DONE"
+    )
+    child_b = container.services.task.create_task(
+        project.id, "Alt B", parent_task_id=parent.id, status="BLOCKED"
+    )
+    other = container.services.task.create_task(project.id, "Diğer Görev", status="TODO")
+    assert child_a.id and child_b.id and other.id
+
+    pvm = ProjectViewModel(container, parent=qapp)
+    pvm.selectProject(project.id)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    # Aynı parent altındaki kardeşler order_index sırasına göre düzleştirilir ve üstünün hemen altında yer alır.
+    titles = [t["title"] for t in pvm.selectedTasks]
+    parent_idx = titles.index("Ana Grup")
+    child_a_idx = titles.index("Alt A")
+    child_b_idx = titles.index("Alt B")
+    assert abs(child_a_idx - parent_idx) <= 2
+    assert abs(child_b_idx - parent_idx) <= 2
+    assert pvm.selectedTasks[parent_idx]["level"] == 0
+    assert pvm.selectedTasks[parent_idx]["has_children"] is True
+    assert pvm.selectedTasks[child_a_idx]["level"] == 1
+    assert pvm.selectedTasks[child_b_idx]["level"] == 1
+    assert pvm.selectedTasks[child_a_idx]["wbs_code"].startswith(
+        pvm.selectedTasks[parent_idx]["wbs_code"] + "."
+    )
+
+    summary = pvm.selectedTaskSummary
+    assert summary["total"] == 4
+    assert summary["done"] == 1
+    assert summary["in_progress"] == 1
+    assert summary["blocked"] == 1
+    assert summary["todo"] == 1
+
+
+def test_project_viewmodel_when_selected_project_archived_should_advance_selection_and_restore(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    from PySide6.QtCore import QThreadPool
+
+    p1 = container.services.project.create_project(title="Arşiv Test 1", status="ACTIVE")
+    p2 = container.services.project.create_project(title="Arşiv Test 2", status="PLANNED")
+
+    pvm = ProjectViewModel(container, parent=qapp)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    pvm.selectProject(p1.id)
+    assert pvm.selectedProjectId == p1.id
+
+    pvm.archiveProject(p1.id)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    assert pvm.selectedProjectId == p2.id
+    assert pvm.selectedProject.get("title") == "Arşiv Test 2"
+
+    pvm.restoreProject(p1.id)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    ids = [p.id for p in container.services.project.get_all_projects(include_archived=False)]
+    assert p1.id in ids
 
 
 

@@ -57,6 +57,7 @@ class DashboardService:
         return [
             {
                 "id": task.id,
+                "project_id": task.project_id,
                 "title": task.title,
                 "project_name": project_name,
                 "priority": task.priority,

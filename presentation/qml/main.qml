@@ -22,9 +22,9 @@ ApplicationWindow {
     title: i18nBridge.tr("app_name", "Proje Takip Platformu")
     color: themeBridge.background
 
-    // Genişlik < 980 olduğunda sidebar otomatik daralır (MainWindow davranışı)
+    // Genişlik < 1100 olduğunda sidebar otomatik daralır; 3 sütunlu ekranlara alan açılır
     onWidthChanged: {
-        if (width < 980 && !navBridge.sidebarCollapsed) {
+        if (width < 1100 && !navBridge.sidebarCollapsed) {
             navBridge.setSidebarCollapsed(true);
         }
     }

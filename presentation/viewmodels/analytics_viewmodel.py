@@ -24,7 +24,7 @@ _PRIORITY_META = {
 
 # Durum dağılımı halkasının sırası ve renkleri (grafik veri renkleri tema-bağımsızdır).
 _STATUS_META = [
-    ("TODO", "task_status_todo", "Yapılacak", "#8B5CF6"),  # l10n: data
+    ("TODO", "task_status_todo", "Yapılacak", "#94A3B8"),  # l10n: data
     ("IN_PROGRESS", "task_status_in_progress", "Devam Ediyor", "#3B82F6"),  # l10n: data
     ("WAITING", "task_status_waiting", "Beklemede", "#F59E0B"),  # l10n: data
     ("BLOCKED", "task_status_blocked", "Engellendi", "#EF4444"),  # l10n: data

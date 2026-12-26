@@ -1,6 +1,8 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 import "../components"
+import "../theme"
 
 ScrollView {
     id: viewRoot
@@ -16,258 +18,268 @@ ScrollView {
         spacing: 20
 
         // ── Sayfa Başlığı ────────────────────────────────────────────────────
-        Row {
+        Column {
             width: parent.width - 48
-            spacing: 12
+            spacing: 4
 
-            Column {
-                spacing: 4
-                Text {
-                    text: i18nBridge.tr("nav_dashboard", "Ana Panel")
-                    font.pixelSize: 22
-                    font.weight: Font.Bold
-                    color: themeBridge.textPrimary
-                }
-                Text {
-                    text: i18nBridge.tr("dash_welcome_desc", "Projelerinizi, görevlerinizi ve fikirlerinizi merkezi olarak yönetmeye başlayın.")
-                    font.pixelSize: 13
-                    color: themeBridge.textSecondary
-                }
+            Text {
+                text: i18nBridge.tr("nav_dashboard", "Ana Panel")
+                font.pixelSize: Theme.typography.sizeH1
+                font.weight: Theme.typography.weightBold
+                color: themeBridge.textPrimary
+            }
+            Text {
+                text: i18nBridge.tr("dash_welcome_desc", "Projelerinizi, görevlerinizi ve fikirlerinizi merkezi olarak yönetmeye başlayın.")
+                font.pixelSize: Theme.typography.sizeBody
+                color: themeBridge.textSecondary
             }
         }
 
-        // Üst İstatistik Kartları Izgarası (Grid)
+        // ── Tıklanabilir KPI Kartları ────────────────────────────────────────
         Grid {
             width: parent.width - 48
-            columns: Math.max(1, Math.min(4, Math.floor(width / 240)))
+            columns: Math.max(1, Math.min(4, Math.floor((width + 16) / 240)))
             spacing: 16
 
-            AppCard {
-                width: (parent.width - (parent.columns - 1) * parent.spacing) / parent.columns
-                height: 110
-                hoverable: true
+            readonly property real cardWidth: (width - (columns - 1) * spacing) / columns
 
-                Column {
-                    anchors.fill: parent
-                    spacing: 8
+            Repeater {
+                model: [
+                    {
+                        "label": i18nBridge.tr("dash_active_projects", "Aktif Projeler"),
+                        "value": dashboardViewModel.activeProjects.toString(),
+                        "icon": "folder",
+                        "color": themeBridge.accentStart,
+                        "page": "projects"
+                    },
+                    {
+                        "label": i18nBridge.tr("dash_pending_tasks", "Açık Görevler"),
+                        "value": dashboardViewModel.openTasks.toString(),
+                        "icon": "square-check",
+                        "color": themeBridge.warning,
+                        "page": "tasks"
+                    },
+                    {
+                        "label": i18nBridge.tr("dash_completed_tasks", "Tamamlanan Görevler"),
+                        "value": dashboardViewModel.completedTasks.toString(),
+                        "icon": "check_square",
+                        "color": themeBridge.success,
+                        "page": "tasks"
+                    },
+                    {
+                        "label": i18nBridge.tr("dash_ideas", "Havuzdaki Fikirler"),
+                        "value": dashboardViewModel.totalIdeas.toString(),
+                        "icon": "lightbulb",
+                        "color": themeBridge.accentStart,
+                        "page": "ideas"
+                    }
+                ]
 
-                    Row {
-                        width: parent.width
-                        Text {
-                            text: i18nBridge.tr("dash_active_projects", "Aktif Projeler")
-                            font.pixelSize: 13
-                            color: themeBridge.textSecondary
-                            width: parent.width - 24
+                AppCard {
+                    width: parent.cardWidth
+                    height: 108
+                    hoverable: true
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: navBridge.navigateTo(modelData.page)
+                    }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            Text {
+                                text: modelData.label
+                                font.pixelSize: Theme.typography.sizeBody
+                                color: themeBridge.textSecondary
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+
+                            AppIcon {
+                                name: modelData.icon
+                                size: 18
+                                color: modelData.color
+                            }
                         }
-                        AppIcon { name: "folder"; size: 18; color: themeBridge.accentStart }
-                    }
 
-                    Text {
-                        text: dashboardViewModel.activeProjects.toString()
-                        font.pixelSize: 28
-                        font.bold: true
-                        color: themeBridge.textPrimary
-                    }
-                }
-            }
-
-            AppCard {
-                width: (parent.width - (parent.columns - 1) * parent.spacing) / parent.columns
-                height: 110
-                hoverable: true
-
-                Column {
-                    anchors.fill: parent
-                    spacing: 8
-
-                    Row {
-                        width: parent.width
                         Text {
-                            text: i18nBridge.tr("dash_pending_tasks", "Açık Görevler")
-                            font.pixelSize: 13
-                            color: themeBridge.textSecondary
-                            width: parent.width - 24
+                            text: modelData.value
+                            font.pixelSize: 28
+                            font.weight: Font.Bold
+                            color: themeBridge.textPrimary
                         }
-                        AppIcon { name: "square-check"; size: 18; color: themeBridge.warning }
-                    }
 
-                    Text {
-                        text: dashboardViewModel.openTasks.toString()
-                        font.pixelSize: 28
-                        font.bold: true
-                        color: themeBridge.textPrimary
-                    }
-                }
-            }
-
-            AppCard {
-                width: (parent.width - (parent.columns - 1) * parent.spacing) / parent.columns
-                height: 110
-                hoverable: true
-
-                Column {
-                    anchors.fill: parent
-                    spacing: 8
-
-                    Row {
-                        width: parent.width
-                        Text {
-                            text: i18nBridge.tr("dash_completed_tasks", "Tamamlanan Görevler")
-                            font.pixelSize: 13
-                            color: themeBridge.textSecondary
-                            width: parent.width - 24
-                        }
-                        AppIcon { name: "check_square"; size: 18; color: themeBridge.success }
-                    }
-
-                    Text {
-                        text: dashboardViewModel.completedTasks.toString()
-                        font.pixelSize: 28
-                        font.bold: true
-                        color: themeBridge.textPrimary
-                    }
-                }
-            }
-
-            AppCard {
-                width: (parent.width - (parent.columns - 1) * parent.spacing) / parent.columns
-                height: 110
-                hoverable: true
-
-                Column {
-                    anchors.fill: parent
-                    spacing: 8
-
-                    Row {
-                        width: parent.width
-                        Text {
-                            text: i18nBridge.tr("dash_ideas", "Havuzdaki Fikirler")
-                            font.pixelSize: 13
-                            color: themeBridge.textSecondary
-                            width: parent.width - 24
-                        }
-                        AppIcon { name: "lightbulb"; size: 18; color: themeBridge.accentStart }
-                    }
-
-                    Text {
-                        text: dashboardViewModel.totalIdeas.toString()
-                        font.pixelSize: 28
-                        font.bold: true
-                        color: themeBridge.textPrimary
+                        Item { Layout.fillHeight: true }
                     }
                 }
             }
         }
 
-        // Hızlı Başlangıç & Aksiyonlar Paneli
+        // ── Kompakt Hızlı İşlemler Çubuğu ────────────────────────────────────
         AppCard {
             width: parent.width - 48
-            height: 140
+            height: 68
+            padding: 14
 
-            Column {
+            RowLayout {
                 anchors.fill: parent
                 spacing: 12
 
                 Text {
-                    text: i18nBridge.tr("dash_welcome_title", "Proje Takip Merkezi")
-                    font.pixelSize: 16
+                    text: i18nBridge.tr("dash_quick_actions", "Hızlı İşlemler")
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
                     color: themeBridge.textPrimary
+                    Layout.fillWidth: true
                 }
 
-                Text {
-                    text: i18nBridge.tr("dash_welcome_desc", "Projelerinizi, görevlerinizi ve fikirlerinizi merkezi olarak yönetmeye başlayın.")
-                    font.pixelSize: 13
-                    color: themeBridge.textSecondary
-                    wrapMode: Text.WordWrap
-                    width: parent.width
+                AppButton {
+                    variant: "primary"
+                    text: i18nBridge.tr("btn_new_project", "Yeni Proje")
+                    iconName: "plus"
+                    implicitHeight: 36
+                    onClicked: navBridge.createNewProject()
                 }
-
-                Row {
-                    spacing: 12
-                    AppButton {
-                        variant: "primary"
-                        text: i18nBridge.tr("btn_new_project", "Yeni Proje")
-                        iconName: "folder"
-                        onClicked: navBridge.createNewProject()
-                    }
-                    AppButton {
-                        variant: "secondary"
-                        text: i18nBridge.tr("nav_ideas", "Fikirler")
-                        iconName: "lightbulb"
-                        onClicked: navBridge.navigateTo("ideas")
-                    }
-                    AppButton {
-                        variant: "secondary"
-                        text: i18nBridge.tr("nav_tasks", "Görevler")
-                        iconName: "square-check"
-                        onClicked: navBridge.navigateTo("tasks")
-                    }
+                AppButton {
+                    variant: "secondary"
+                    text: i18nBridge.tr("nav_ideas", "Fikirler")
+                    iconName: "lightbulb"
+                    implicitHeight: 36
+                    onClicked: navBridge.navigateTo("ideas")
+                }
+                AppButton {
+                    variant: "secondary"
+                    text: i18nBridge.tr("nav_tasks", "Görevler")
+                    iconName: "square-check"
+                    implicitHeight: 36
+                    onClicked: navBridge.navigateTo("tasks")
+                }
+                AppButton {
+                    variant: "secondary"
+                    text: i18nBridge.tr("nav_memo", "Notlarım")
+                    iconName: "note-sticky"
+                    implicitHeight: 36
+                    onClicked: navBridge.navigateTo("memo")
                 }
             }
         }
 
-        // Öncelikli Görevler ve Son Aktiviteler
+        // ── Öncelikli Görevler ve Son Fikirler ───────────────────────────────
         Row {
             width: parent.width - 48
             spacing: 16
 
             AppCard {
                 width: (parent.width - 16) / 2
-                height: 240
+                height: 304
 
-                Column {
+                ColumnLayout {
                     anchors.fill: parent
-                    spacing: 12
+                    spacing: 10
 
-                    Row {
-                        width: parent.width
+                    RowLayout {
+                        Layout.fillWidth: true
+
                         Text {
                             text: i18nBridge.tr("dashboard_high_priority_title", "Yüksek Öncelikli Açık Görevler")
                             font.pixelSize: 14
                             font.weight: Font.DemiBold
                             color: themeBridge.textPrimary
-                            width: parent.width - 24
+                            Layout.fillWidth: true
                         }
-                        AppIcon { name: "square-check"; size: 16; color: themeBridge.danger }
-                    }
 
-                    Repeater {
-                        model: dashboardViewModel.highPriorityTasks.slice(0, 4)
-                        delegate: Row {
-                            width: parent.width
-                            height: 28
-                            spacing: 8
-
-                            StatusIndicator {
-                                status: modelData.status || "PLANNED"
-                                showLabel: false
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            Text {
-                                text: modelData.title || ""
-                                font.pixelSize: 12
-                                color: themeBridge.textPrimary
-                                width: parent.width - 90
-                                elide: Text.ElideRight
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            AppProgressBar {
-                                value: modelData.progress || 0
-                                barHeight: 4
-                                implicitWidth: 60
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
+                        AppIcon {
+                            name: "square-check"
+                            size: 16
+                            color: themeBridge.danger
                         }
                     }
 
                     Column {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        visible: dashboardViewModel.highPriorityTasks.length > 0
+
+                        Repeater {
+                            model: dashboardViewModel.highPriorityTasks.slice(0, 6)
+
+                            Rectangle {
+                                width: parent.width
+                                height: 36
+                                radius: 6
+                                color: taskRowMouse.containsMouse ? themeBridge.hoverOverlay : "transparent"
+
+                                MouseArea {
+                                    id: taskRowMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (modelData.project_id) {
+                                            taskViewModel.selectProject(modelData.project_id);
+                                        }
+                                        navBridge.navigateTo("tasks");
+                                    }
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 6
+                                    anchors.rightMargin: 6
+                                    spacing: 8
+
+                                    StatusIndicator {
+                                        status: modelData.status || "PLANNED"
+                                        showLabel: false
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    Text {
+                                        text: modelData.title || ""
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                        color: themeBridge.textPrimary
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    Text {
+                                        visible: (modelData.project_name || "") !== ""
+                                        text: modelData.project_name || ""
+                                        font.pixelSize: 11
+                                        color: themeBridge.textMuted
+                                        Layout.maximumWidth: 140
+                                        elide: Text.ElideRight
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    AppBadge {
+                                        text: modelData.priority === "CRITICAL"
+                                            ? i18nBridge.tr("priority_critical", "Kritik")
+                                            : i18nBridge.tr("priority_high", "Yüksek")
+                                        variant: modelData.priority === "CRITICAL" ? "danger" : "warning"
+                                        size: "sm"
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    Column {
                         visible: dashboardViewModel.highPriorityTasks.length === 0
-                        width: parent.width
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignCenter
                         spacing: 8
-                        topPadding: 36
 
                         AppIcon {
                             name: "check"
@@ -283,66 +295,105 @@ ScrollView {
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
+
+                    Item { Layout.fillHeight: true; visible: dashboardViewModel.highPriorityTasks.length === 0 }
                 }
             }
 
             AppCard {
                 width: (parent.width - 16) / 2
-                height: 240
+                height: 304
 
-                Column {
+                ColumnLayout {
                     anchors.fill: parent
-                    spacing: 12
+                    spacing: 10
 
-                    Row {
-                        width: parent.width
+                    RowLayout {
+                        Layout.fillWidth: true
+
                         Text {
                             text: i18nBridge.tr("dashboard_recent_ideas_title", "Son Eklenen Fikirler")
                             font.pixelSize: 14
                             font.weight: Font.DemiBold
                             color: themeBridge.textPrimary
-                            width: parent.width - 24
+                            Layout.fillWidth: true
                         }
-                        AppIcon { name: "lightbulb"; size: 16; color: themeBridge.accentStart }
-                    }
 
-                    Repeater {
-                        model: dashboardViewModel.recentIdeas.slice(0, 4)
-                        delegate: Row {
-                            width: parent.width
-                            height: 28
-                            spacing: 8
-
-                            AppIcon {
-                                name: "lightbulb"
-                                size: 14
-                                color: themeBridge.accentStart
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            Text {
-                                text: modelData.title || ""
-                                font.pixelSize: 12
-                                color: themeBridge.textPrimary
-                                width: parent.width - 90
-                                elide: Text.ElideRight
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            Text {
-                                text: modelData.created_at || ""
-                                font.pixelSize: 11
-                                color: themeBridge.textMuted
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
+                        AppIcon {
+                            name: "lightbulb"
+                            size: 16
+                            color: themeBridge.accentStart
                         }
                     }
 
                     Column {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        visible: dashboardViewModel.recentIdeas.length > 0
+
+                        Repeater {
+                            model: dashboardViewModel.recentIdeas.slice(0, 6)
+
+                            Rectangle {
+                                width: parent.width
+                                height: 36
+                                radius: 6
+                                color: ideaRowMouse.containsMouse ? themeBridge.hoverOverlay : "transparent"
+
+                                MouseArea {
+                                    id: ideaRowMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (modelData.id) {
+                                            ideaViewModel.selectIdea(modelData.id);
+                                        }
+                                        navBridge.navigateTo("ideas");
+                                    }
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 6
+                                    anchors.rightMargin: 6
+                                    spacing: 8
+
+                                    AppIcon {
+                                        name: "lightbulb"
+                                        size: 14
+                                        color: themeBridge.accentStart
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    Text {
+                                        text: modelData.title || ""
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                        color: themeBridge.textPrimary
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    Text {
+                                        text: modelData.created_at || ""
+                                        font.pixelSize: 11
+                                        color: themeBridge.textMuted
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    Column {
                         visible: dashboardViewModel.recentIdeas.length === 0
-                        width: parent.width
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignCenter
                         spacing: 8
-                        topPadding: 36
 
                         AppIcon {
                             name: "lightbulb"
@@ -358,6 +409,8 @@ ScrollView {
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
+
+                    Item { Layout.fillHeight: true; visible: dashboardViewModel.recentIdeas.length === 0 }
                 }
             }
         }

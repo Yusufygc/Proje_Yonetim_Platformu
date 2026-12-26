@@ -25,25 +25,27 @@ Rectangle {
         return s.length > 0 ? s : i18nBridge.tr("memo_empty_body", "Boş not...");
     }
 
-    // Pastel Yapışkan Not Renkleri
-    readonly property var pastelLight: ["#FEF9C3", "#DCFCE7", "#E0F2FE", "#FCE7F3", "#EDE9FE"]
-    readonly property var pastelDark: ["#332E14", "#12301E", "#0E2838", "#331826", "#231840"]
+    // Not kategorisi için zarif renk noktası (zemin temayla uyumlu kalır)
+    readonly property var accentDots: ["#EAB308", "#22C55E", "#0EA5E9", "#EC4899", "#8B5CF6"]
+    readonly property color dotColor: accentDots[Math.abs(model.memoId || 0) % 5]
 
     color: {
-        var idx = Math.abs(model.memoId || 0) % 5
-        var palette = themeBridge.isDark ? pastelDark : pastelLight
-        return palette[idx]
+        if (isSelected) return Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.18 : 0.10);
+        if (isHovered) return themeBridge.surfaceRaised;
+        return themeBridge.surfaceAlt;
     }
 
-    border.color: isSelected ? Theme.accent(themeBridge.currentTheme) : (isHovered ? themeBridge.border : "transparent")
-    border.width: isSelected ? 2 : 1
+    border.color: isSelected ? Theme.accent(themeBridge.currentTheme) : themeBridge.border
+    border.width: isSelected ? 1.5 : 1
 
     Behavior on border.color { ColorAnimation { duration: Theme.animation.fast } }
+    Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
 
     MouseArea {
         id: cardMouseArea
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: {
             if (memoViewModel) memoViewModel.selectMemo(model.memoId)
         }
@@ -54,16 +56,24 @@ Rectangle {
         anchors.margins: 12
         spacing: 4
 
-        // Başlık ve Eylemler
+        // Başlık, renk noktası ve Eylemler
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spacing.sm
+
+            Rectangle {
+                width: 8
+                height: 8
+                radius: 4
+                color: root.dotColor
+                Layout.alignment: Qt.AlignVCenter
+            }
 
             Text {
                 text: model.title || i18nBridge.tr("untitled_note", "İsimsiz Not")
                 font.pixelSize: Theme.typography.sizeBody
                 font.weight: Theme.typography.weightSemiBold
-                color: themeBridge.textPrimary
+                color: isSelected ? themeBridge.accentStart : themeBridge.textPrimary
                 Layout.fillWidth: true
                 elide: Text.ElideRight
             }
@@ -77,14 +87,19 @@ Rectangle {
 
             AppButton {
                 iconName: "trash-2"
-                btnVariant: "secondary"
-                implicitWidth: 22
-                implicitHeight: 22
-                opacity: isHovered || isSelected ? 1 : 0
+                iconSize: 13
+                btnVariant: "ghost"
+                implicitWidth: 26
+                implicitHeight: 26
+                opacity: isHovered ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.animation.fast } }
                 onClicked: {
                     if (memoViewModel) memoViewModel.deleteMemo(model.memoId)
                 }
+
+                ToolTip.visible: hovered && isHovered
+                ToolTip.text: i18nBridge.tr("action_delete", "Sil")
+                ToolTip.delay: 350
             }
         }
 

@@ -83,11 +83,12 @@ Item {
                 anchors.margins: Theme.spacing.md
                 spacing: Theme.spacing.sm
 
-                // Liste Başlığı / Kolon Başlıkları
+                // Liste Başlığı / Kolon Başlıkları (TaskItemDelegate ile birebir hizalı)
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.spacing.sm
-                    Layout.rightMargin: Theme.spacing.sm
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 26
+                    spacing: Theme.spacing.sm
                     height: 28
 
                     Text {
@@ -95,7 +96,7 @@ Item {
                         font.pixelSize: Theme.typography.sizeSmall
                         font.weight: Theme.typography.weightSemiBold
                         color: themeBridge.textMuted
-                        Layout.preferredWidth: 60
+                        Layout.preferredWidth: 74
                     }
 
                     Text {
@@ -111,7 +112,7 @@ Item {
                         font.pixelSize: Theme.typography.sizeSmall
                         font.weight: Theme.typography.weightSemiBold
                         color: themeBridge.textMuted
-                        Layout.preferredWidth: 80
+                        Layout.preferredWidth: 76
                     }
 
                     Text {
@@ -119,10 +120,10 @@ Item {
                         font.pixelSize: Theme.typography.sizeSmall
                         font.weight: Theme.typography.weightSemiBold
                         color: themeBridge.textMuted
-                        Layout.preferredWidth: 100
+                        Layout.preferredWidth: 108
                     }
 
-                    Item { Layout.preferredWidth: 88 }
+                    Item { Layout.preferredWidth: 86 }
                 }
 
                 Rectangle {
