@@ -320,5 +320,13 @@
   "memo_delete_confirm": "\"{title}\" notu kalıcı olarak silinecektir. Bu işlem geri alınamaz.",
   "stage_show_strip": "Aşamaları Göster",
   "stage_hide_strip": "Aşamaları Gizle",
-  "summary_add_details_cta": "Problem tanımı, hedef kitle veya takvim ekle"
+  "summary_add_details_cta": "Problem tanımı, hedef kitle veya takvim ekle",
+  "voice_start_tooltip": "Sesle yaz (Mikrofon)",
+  "voice_stop_tooltip": "Dinlemeyi durdur",
+  "voice_processing_tooltip": "Yazıya çevriliyor...",
+  "voice_loading_status": "Ses modeli yükleniyor...",
+  "voice_downloading_status": "Ses modeli indiriliyor (%{percent})...",
+  "voice_transcribing_status": "Yazıya çevriliyor...",
+  "voice_model_downloading_toast": "Türkçe ses modeli ilk kullanım için indiriliyor (~574 MB)...",
+  "voice_error_toast": "Ses tanıma hatası: {msg}"
 }

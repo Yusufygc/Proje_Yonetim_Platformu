@@ -43,6 +43,7 @@ HIDDEN_IMPORTS = (
     "logging.config",
     "logging.handlers",
     "core.exceptions.note_exceptions",
+    "_pywhispercpp",
 )
 
 # PyInstaller'ın Qt kancası `PySide6/qml` klasörünün tamamını ve bağlı DLL'leri toplar. Kullanılmayanlar
@@ -102,7 +103,7 @@ def pyinstaller_arguments(root: Path = ROOT) -> list[str]:
         "--debug=noarchive",
         *(f"--exclude-module={module}" for module in EXCLUDED_MODULES),
         *(f"--hidden-import={module}" for module in HIDDEN_IMPORTS),
-        "--collect-binaries=vosk",
+        "--collect-binaries=pywhispercpp",
         "--collect-data=_sounddevice_data",
         f"--icon={root / 'icons' / 'app_icon.ico'}",
         f"--version-file={root / 'packaging' / 'launcher_version_info.txt'}",

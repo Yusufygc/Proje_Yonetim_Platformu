@@ -224,9 +224,18 @@ class ServiceRegistry:
 
     @cached_property
     def speech_to_text(self) -> SpeechToTextService:
-        from app.config import VOSK_TR_MODEL_DIR
+        from app.config import (
+            LEGACY_RESOURCES_MODELS_DIR,
+            WHISPER_MODEL_PATH,
+            WHISPER_MODEL_URL,
+        )
         from services.speech.speech_to_text_service import SpeechToTextService
-        return SpeechToTextService(model_dir=VOSK_TR_MODEL_DIR)
+        return SpeechToTextService(
+            model_path=WHISPER_MODEL_PATH,
+            fallback_dirs=(LEGACY_RESOURCES_MODELS_DIR,),
+            download_url=WHISPER_MODEL_URL,
+            language="tr",
+        )
 
 
 class ControllerRegistry:

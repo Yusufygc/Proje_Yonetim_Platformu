@@ -66,13 +66,14 @@ Görevleri veya aşamaları sıralarken görsel geri bildirimler net olmalıdır
 Klavyeye alternatif, motor becerisi/hız kısıtı olan kullanıcılar veya elleri meşgulken hızlı
 not almak isteyenler için erişilebilirlik kazandıran bir giriş yöntemidir.
 
-* **Çevrimdışı çalışır:** Konuşma tanıma cihaz üzerinde (Vosk, Türkçe model) gerçekleşir;
-  ses verisi ağa çıkmaz, internet bağlantısı gerekmez — gizlilik ve erişilebilirlik bir arada.
+* **Çevrimdışı çalışır:** Konuşma tanıma cihaz üzerinde (`whisper.cpp`, `ggml-large-v3-turbo-q5_0`)
+  gerçekleşir; ses verisi ağa çıkmaz — gizlilik ve yüksek Türkçe doğruluğu bir arada.
 * **Tutarlı yerleşim:** Mikrofon ikonu her zaman ilgili metin alanının sağında, `VoiceInputButton.qml`
   bileşeniyle her alanda aynı görünür — yeni bir etkileşim paterni öğrenmeyi gerektirmez.
-* **Net durum geri bildirimi:** Dinleme sırasında buton kırmızımsı arka plana döner ve
-  tooltip "Dinleniyor… durdurmak için tıkla" olarak değişir; sistem asla sessizce ne
-  yaptığını belirsiz bırakmaz (bkz. madde 3, Sistem Geri Bildirimi ilkesiyle tutarlı).
+* **Net durum geri bildirimi:** Dinleme sırasında buton kırmızımsı arka plana döner; model
+  indirme, yükleme ve yazıya çevirme sırasında vurgu rengine geçer ve tooltip güncel
+  durumu (indirme yüzdesi dahil) gösterir; sistem asla sessizce ne yaptığını belirsiz
+  bırakmaz (bkz. madde 3, Sistem Geri Bildirimi ilkesiyle tutarlı).
 * **Zarif bozulma (graceful degradation):** Model dosyası kurulu değilse veya mikrofon
   erişilemezse, özellik sessizce uygulamayı kilitlemez — kullanıcıya Toast ile anlaşılır
   bir uyarı gösterilir, diğer tüm işlevler normal çalışmaya devam eder.

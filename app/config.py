@@ -58,11 +58,17 @@ RESOURCES_DIR = APP_DIR / "resources"
 THEMES_DIR = RESOURCES_DIR / "themes"
 FONTS_DIR = RESOURCES_DIR / "fonts"
 
-# --- Sesli Komut Modeli ---
-# Model repoya commit edilmez (~50 MB). resources/models/ .gitignore kapsamında.
-# İndirme: https://alphacephei.com/vosk/models → vosk-model-small-tr-0.3
-MODELS_DIR = RESOURCES_DIR / "models"
-VOSK_TR_MODEL_DIR = MODELS_DIR / "vosk-model-small-tr-0.3"
+# --- Sesli Komut Modeli (whisper.cpp / GGML) ---
+# Kullanıcı veri dizininde tutulur (uygulama güncellemelerinde silinmez);
+# geliştirici ortamı için resources/models/ ikincil arama yolu olarak desteklenir.
+SPEECH_MODELS_DIR = DATA_DIR / "models"
+LEGACY_RESOURCES_MODELS_DIR = RESOURCES_DIR / "models"
+WHISPER_MODEL_NAME = "large-v3-turbo-q5_0"
+WHISPER_MODEL_FILENAME = f"ggml-{WHISPER_MODEL_NAME}.bin"
+WHISPER_MODEL_URL = (
+    f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{WHISPER_MODEL_FILENAME}"
+)
+WHISPER_MODEL_PATH = SPEECH_MODELS_DIR / WHISPER_MODEL_FILENAME
 
 # --- Veritabanı ---
 DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
@@ -148,12 +154,14 @@ def _perform_move(legacy_dir: Path) -> None:
 def _fall_back_to_legacy_dir() -> None:
     """Taşıma başarısız olduğunda bu oturumun eski veri konumunu kullanmasını sağlar."""
     global DATA_DIR, DATABASE_PATH, BACKUPS_DIR, LOGS_DIR, MEMO_IMAGES_DIR
-    global UPDATE_PREFERENCES_PATH, DATABASE_URL, LOG_FILE
+    global UPDATE_PREFERENCES_PATH, DATABASE_URL, LOG_FILE, SPEECH_MODELS_DIR, WHISPER_MODEL_PATH
     DATA_DIR = LEGACY_DATA_DIR
     DATABASE_PATH = DATA_DIR / "proje_takip.db"
     BACKUPS_DIR = DATA_DIR / ".backups"
     LOGS_DIR = DATA_DIR / "logs"
     MEMO_IMAGES_DIR = DATA_DIR / "memo_images"
     UPDATE_PREFERENCES_PATH = DATA_DIR / "updates.json"
+    SPEECH_MODELS_DIR = DATA_DIR / "models"
+    WHISPER_MODEL_PATH = SPEECH_MODELS_DIR / WHISPER_MODEL_FILENAME
     DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
     LOG_FILE = LOGS_DIR / "app.log"

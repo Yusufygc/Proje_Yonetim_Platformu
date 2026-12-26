@@ -795,6 +795,36 @@ def test_voice_bridge_when_toggled_by_owner_should_record_owner_and_stop_on_seco
     assert owners == ["hizli-ekle"]
 
 
+def test_voice_bridge_when_state_changes_should_update_processing_and_status(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    vb = VoiceBridge(container, parent=qapp)
+    assert vb.isProcessing is False
+    assert vb.statusText == ""
+
+    vb._on_state_changed("downloading")
+    assert vb.isProcessing is True
+    assert "0" in vb.statusText
+
+    vb._on_download_progress(42)
+    assert "42" in vb.statusText
+
+    vb._on_started()
+    assert vb.isListening is True
+    assert vb.isProcessing is False
+    assert vb.statusText == ""
+
+    vb._on_state_changed("transcribing")
+    assert vb.isListening is False
+    assert vb.isProcessing is True
+    assert vb.statusText != ""
+
+    vb._on_finished()
+    assert vb.isListening is False
+    assert vb.isProcessing is False
+    assert vb.statusText == ""
+
+
 def test_voice_dictation_when_two_inputs_exist_should_write_only_to_the_owner_input(
     qapp: QApplication, container: DIContainer
 ) -> None:

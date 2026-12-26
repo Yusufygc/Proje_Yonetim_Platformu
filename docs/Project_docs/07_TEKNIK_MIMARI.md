@@ -170,25 +170,28 @@ Diğer bölümlerin aksine bu bir öneri değil, gerçekleştirilmiş bir mimari
 Sorumluluk zinciri (UI → arka plan iş → servis), mevcut Worker desenine sadık kalır:
 
 ```
-presentation/widgets/voice_input_button.py   (UI: toggle buton, QLineEdit/QTextEdit hedef)
-  → core/workers/transcription_worker.py     (QRunnable + QThreadPool; sürekli ses döngüsü)
-    → services/speech/speech_to_text_service.py  (Vosk model yaşam döngüsü, lazy yükleme)
-      → vosk (tanıma motoru) + sounddevice (mikrofon yakalama)
+presentation/qml/components/VoiceInputButton.qml + VoiceBridge (UI: toggle buton)
+  → core/workers/transcription_worker.py     (QRunnable + QThreadPool; kayıt ve çıkarım)
+    → services/speech/speech_to_text_service.py  (whisper.cpp model yaşam döngüsü, lazy yükleme)
+      → services/speech/model_downloader.py  (ilk kullanımda HTTPS atomik indirme)
+      → pywhispercpp (tanıma motoru) + sounddevice (mikrofon yakalama)
 ```
 
-Teknoloji kararı: **Vosk** (çevrimdışı, küçük Türkçe model) + **sounddevice**. Gerekçe:
-internet/API anahtarı gerektirmeyen, ücretsiz, gizliliği koruyan (ses cihaz dışına çıkmaz)
-bir çözüm; cloud STT alternatiflerine (Whisper API, Google Speech) göre kurulum sonrası
-tamamen yerel çalışır.
+Teknoloji kararı: **whisper.cpp** (`pywhispercpp`, `ggml-large-v3-turbo-q5_0.bin`) +
+**sounddevice**. Gerekçe: noktalama ve büyük/küçük harf desteğiyle yüksek Türkçe doğruluğu,
+PyTorch/FFmpeg/CTranslate2 gerektirmeyen hafif C/C++ ikili boyutu ve tamamen çevrimdışı
+gizlilik.
 
-Model `resources/models/vosk-model-small-tr-0.3/` altında tutulur, repoya dahil edilmez
-(boyut), `app/config.py::VOSK_TR_MODEL_DIR` ile referans edilir. DI'a `ServiceRegistry`
-üzerinden `@cached_property` ile lazy kaydedilir — uygulama açılışında model yüklenmez,
-yalnızca ilk mikrofon kullanımında.
+Model `%LOCALAPPDATA%\ProjeTakip\models\ggml-large-v3-turbo-q5_0.bin` altında tutulur
+(`app/config.py::WHISPER_MODEL_PATH`, güncellemelerde korunur); geliştirici ortamı için
+`resources/models/` ikincil arama yolu (`LEGACY_RESOURCES_MODELS_DIR`) desteklenir. DI'a
+`ServiceRegistry` üzerinden `@cached_property` ile lazy kaydedilir — uygulama açılışında
+model yüklenmez, yalnızca ilk mikrofon kullanımında (ve gerekirse otomatik indirilir).
 
 Hata yönetimi mevcut istisna deseniyle uyumlu: `core/exceptions/speech_exceptions.py`
-(`SpeechModelNotFoundError`, `MicrophoneUnavailableError`) → UI'da toast, stack trace
-kullanıcıya gösterilmez. Detay: `docs/wiki/sesli-komut.md`.
+(`SpeechModelNotFoundError`, `MicrophoneUnavailableError`, `SpeechDownloadCancelledError`) →
+UI'da toast (iptal sessizdir), stack trace kullanıcıya gösterilmez. Detay:
+`docs/wiki/sesli-komut.md`.
 
 ## Görev Ağacında Sürükle-Bırak — Uygulandı (2026-11-25)
 

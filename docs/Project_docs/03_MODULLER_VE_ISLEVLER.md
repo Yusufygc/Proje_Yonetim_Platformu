@@ -298,17 +298,19 @@ yetenek**. Mikrofon butonu eklenen alanlar:
 Çalışma şekli:
 
 - Mikrofon ikonuna tıkla → dinleme başlar (buton görsel olarak "kayıt" durumuna geçer).
-- Konuşulan metin, çevrimdışı bir tanıma motoruyla (Vosk, Türkçe model) yazıya çevrilir ve
-  imleç konumuna eklenir.
-- Tekrar tıklamak dinlemeyi durdurur.
+- Konuşulan metin, çevrimdışı bir tanıma motoruyla (`whisper.cpp` / `pywhispercpp`,
+  `ggml-large-v3-turbo-q5_0`) yazıya çevrilir ve hedef alana eklenir.
+- Tekrar tıklamak kaydı durdurup yazıya çevirme adımını başlatır (ilk kullanımda model
+  otomatik indirilirken tekrar tıklamak indirmeyi iptal eder).
 
 Tasarım kararları:
 
 - **Çevrimdışı çalışır** — internet bağlantısı veya üçüncü taraf API anahtarı gerekmez;
   ses verisi cihaz dışına çıkmaz (gizlilik).
-- Model dosyası uygulamayla birlikte dağıtılmaz (boyut nedeniyle), kullanıcı/kurulum
-  sürecinde ayrıca indirilir; model yoksa özellik sessizce devre dışı kalır (uygulama
-  diğer işlevlerini etkilemeden çalışmaya devam eder), kullanıcıya bilgilendirici uyarı gösterilir.
+- Model dosyası uygulamayla birlikte paketlenmez (boyut nedeniyle); ilk kullanımda
+  `%LOCALAPPDATA%\ProjeTakip\models\` klasörüne otomatik indirilir ve güncellemelerde korunur.
+  İndirme başarısız olursa kullanıcıya bilgilendirici uyarı gösterilir, uygulama çalışmaya
+  devam eder.
 - Mikrofon erişilemezse (cihaz yok/izin yok) aynı şekilde kullanıcıya anlaşılır bir uyarı
   gösterilir; uygulama kilitlenmez.
 

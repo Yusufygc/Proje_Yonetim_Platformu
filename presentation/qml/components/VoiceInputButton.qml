@@ -11,22 +11,32 @@ Rectangle {
     // Dikte sonucu tüm düğmelere yayınlanır; yalnızca dinlemeyi başlatan düğme metni alır.
     readonly property string ownerId: "voice-" + Math.random().toString(36).slice(2)
     readonly property bool isActive: voiceBridge && voiceBridge.isListening && voiceBridge.activeOwner === ownerId
+    readonly property bool isBusy: voiceBridge && voiceBridge.isProcessing && voiceBridge.activeOwner === ownerId
 
     width: 32
     height: 32
     radius: 6
     color: {
         if (voiceBtnRoot.isActive) return Qt.rgba(0.93, 0.27, 0.27, 0.2);
+        if (voiceBtnRoot.isBusy) return Qt.rgba(0.22, 0.74, 0.97, 0.16);
         if (mouseArea.containsMouse) return themeBridge.surfaceRaised;
         return "transparent";
     }
     border.width: 1
-    border.color: voiceBtnRoot.isActive ? themeBridge.danger : themeBridge.border
+    border.color: {
+        if (voiceBtnRoot.isActive) return themeBridge.danger;
+        if (voiceBtnRoot.isBusy) return themeBridge.accentStart;
+        return themeBridge.border;
+    }
 
     AppIcon {
         name: "mic"
         size: 16
-        color: voiceBtnRoot.isActive ? themeBridge.danger : themeBridge.textSecondary
+        color: {
+            if (voiceBtnRoot.isActive) return themeBridge.danger;
+            if (voiceBtnRoot.isBusy) return themeBridge.accentStart;
+            return themeBridge.textSecondary;
+        }
         anchors.centerIn: parent
     }
 
@@ -55,8 +65,14 @@ Rectangle {
     }
 
     ToolTip.visible: mouseArea.containsMouse
-    ToolTip.text: voiceBtnRoot.isActive
-        ? i18nBridge.tr("voice_stop_tooltip", "Dinlemeyi durdur")
-        : i18nBridge.tr("voice_start_tooltip", "Sesle yaz (Mikrofon)")
+    ToolTip.text: {
+        if (voiceBtnRoot.isBusy) {
+            return voiceBridge.statusText || i18nBridge.tr("voice_processing_tooltip", "Yazıya çevriliyor...");
+        }
+        if (voiceBtnRoot.isActive) {
+            return i18nBridge.tr("voice_stop_tooltip", "Dinlemeyi durdur");
+        }
+        return i18nBridge.tr("voice_start_tooltip", "Sesle yaz (Mikrofon)");
+    }
     ToolTip.delay: 300
 }

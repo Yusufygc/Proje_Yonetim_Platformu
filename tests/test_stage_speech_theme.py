@@ -1,15 +1,22 @@
 """Aşama iş kuralları/controller'ı, konuşma servisi ve tema tercihleri için kapsama boşluğu testleri."""
 from __future__ import annotations
 
+import io
+import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import numpy as np
 import pytest
 from PySide6.QtCore import QSettings
 
 from controllers.stage_controller import StageController
 from core.events.event_bus import EventBus
-from core.exceptions.speech_exceptions import SpeechModelNotFoundError
+from core.exceptions.speech_exceptions import (
+    SpeechDownloadCancelledError,
+    SpeechModelNotFoundError,
+)
 from core.exceptions.stage_exceptions import StageNotFoundError, StageValidationError
 from core.managers.preference_manager import ThemePreferences
 from domain.enums.project_status import ProjectStatus
@@ -22,6 +29,7 @@ from infrastructure.repositories.stage_repository import StageRepository
 from infrastructure.repositories.task_repository import TaskRepository
 from infrastructure.repositories.workflow_stage_repository import WorkflowStageRepository
 from services.project_service import ProjectService
+from services.speech import model_downloader
 from services.speech import speech_to_text_service as speech
 from services.stage_service import StageService
 
@@ -95,16 +103,129 @@ def test_stage_controller_when_stage_completed_should_publish_events(stack: dict
     assert seen == ["stage.completed", "project.updated"]
 
 
-def test_speech_service_when_model_dir_missing_should_raise_model_not_found(tmp_path: Path) -> None:
-    service = speech.SpeechToTextService(tmp_path / "yok")
+def test_speech_service_when_model_file_missing_should_raise_model_not_found(tmp_path: Path) -> None:
+    service = speech.SpeechToTextService(tmp_path / "yok.bin")
     with pytest.raises(SpeechModelNotFoundError):
         service.ensure_loaded()
 
 
-def test_speech_service_when_recognizer_requested_before_load_should_raise(tmp_path: Path) -> None:
-    service = speech.SpeechToTextService(tmp_path)
+def test_speech_service_when_transcribe_before_load_should_raise(tmp_path: Path) -> None:
+    service = speech.SpeechToTextService(tmp_path / "ggml-large-v3-turbo-q5_0.bin")
+    audio = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.1
     with pytest.raises(SpeechModelNotFoundError):
-        service.create_recognizer()
+        service.transcribe(audio)
+
+
+def test_speech_service_when_audio_is_silent_should_return_empty_without_calling_model(tmp_path: Path) -> None:
+    class FakeModel:
+        def __init__(self) -> None:
+            self.called = False
+
+        def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            self.called = True
+            return [SimpleNamespace(text="halüsinasyon")]
+
+    fake = FakeModel()
+    service = speech.SpeechToTextService(tmp_path / "m.bin")
+    service._model = fake
+    silent = np.zeros(speech.SAMPLE_RATE, dtype=np.float32)
+    assert service.transcribe(silent) == ""
+    assert fake.called is False
+
+
+def test_speech_service_when_transcribed_should_join_segments_and_strip_non_speech(tmp_path: Path) -> None:
+    class FakeModel:
+        def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            return [
+                SimpleNamespace(text="[Müzik]"),
+                SimpleNamespace(text=" Merhaba dünya. "),
+                SimpleNamespace(text="(alkış)"),
+                SimpleNamespace(text="Görev eklendi."),
+            ]
+
+    service = speech.SpeechToTextService(tmp_path / "m.bin")
+    service._model = FakeModel()
+    loud = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.1
+    assert service.transcribe(loud) == "Merhaba dünya. Görev eklendi."
+
+
+def test_speech_service_when_fallback_dir_has_model_should_resolve_it(tmp_path: Path) -> None:
+    primary = tmp_path / "primary" / "ggml-test.bin"
+    fallback_dir = tmp_path / "fallback"
+    fallback_dir.mkdir()
+    fallback_model = fallback_dir / "ggml-test.bin"
+    fallback_model.write_bytes(b"bin")
+    service = speech.SpeechToTextService(primary, fallback_dirs=(fallback_dir,))
+    assert service.resolve_existing_model() == fallback_model
+    assert service.is_model_available() is True
+
+
+class _FakeResponse(io.BytesIO):
+    def __init__(self, data: bytes) -> None:
+        super().__init__(data)
+        self.headers = {"Content-Length": str(len(data))}
+
+    def __enter__(self) -> _FakeResponse:
+        return self
+
+    def __exit__(self, *_args: Any) -> None:
+        self.close()
+
+
+def test_model_downloader_when_valid_should_write_atomically_and_report_progress(tmp_path: Path) -> None:
+    payload = b"x" * 1024
+    target = tmp_path / "models" / "ggml-test.bin"
+    progress: list[int] = []
+    result = model_downloader.download_whisper_model(
+        url="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-test.bin",
+        target_path=target,
+        progress_cb=progress.append,
+        opener=lambda _req, timeout=30: _FakeResponse(payload),
+        min_bytes=100,
+    )
+    assert result == target
+    assert target.read_bytes() == payload
+    assert not target.with_suffix(".bin.part").exists()
+    assert progress and progress[-1] == 100
+
+
+def test_model_downloader_when_cancelled_should_delete_partial_and_raise(tmp_path: Path) -> None:
+    cancel = threading.Event()
+    cancel.set()
+    target = tmp_path / "ggml-test.bin"
+    with pytest.raises(SpeechDownloadCancelledError):
+        model_downloader.download_whisper_model(
+            url="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-test.bin",
+            target_path=target,
+            cancel_event=cancel,
+            opener=lambda _req, timeout=30: _FakeResponse(b"x" * 2048),
+            min_bytes=100,
+        )
+    assert not target.exists()
+    assert not target.with_suffix(".bin.part").exists()
+
+
+def test_model_downloader_when_url_invalid_should_raise_model_not_found(tmp_path: Path) -> None:
+    target = tmp_path / "ggml-test.bin"
+    for bad_url in (
+        "http://huggingface.co/model.bin",
+        "https://example.com/model.bin",
+    ):
+        with pytest.raises(SpeechModelNotFoundError):
+            model_downloader.download_whisper_model(url=bad_url, target_path=target, min_bytes=10)
+
+
+def test_model_downloader_when_file_too_small_should_delete_partial_and_raise(tmp_path: Path) -> None:
+    target = tmp_path / "ggml-test.bin"
+    with pytest.raises(SpeechModelNotFoundError):
+        model_downloader.download_whisper_model(
+            url="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-test.bin",
+            target_path=target,
+            opener=lambda _req, timeout=30: _FakeResponse(b"not-a-model"),
+            min_bytes=1024,
+        )
+    assert not target.exists()
+    assert not target.with_suffix(".bin.part").exists()
 
 
 def test_windows_short_path_when_not_windows_should_return_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:

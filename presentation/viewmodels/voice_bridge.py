@@ -16,9 +16,11 @@ logger = logging.getLogger(__name__)
 
 
 class VoiceBridge(QObject):
-    """QML kontrolleri için Vosk ses tanıma köprüsü."""
+    """QML kontrolleri için whisper.cpp ses tanıma köprüsü."""
 
     listeningChanged = Signal(bool)
+    processingChanged = Signal(bool)
+    statusTextChanged = Signal(str)
     textTranscribed = Signal(str)
     partialChanged = Signal(str)
     activeOwnerChanged = Signal(str)
@@ -29,12 +31,24 @@ class VoiceBridge(QObject):
         self._event_bus = container.event_bus
         self._worker: Optional[TranscriptionWorker] = None
         self._is_listening: bool = False
+        self._is_processing: bool = False
+        self._stage: str = ""
+        self._status_text: str = ""
         self._partial_text: str = ""
         self._active_owner: str = ""
+        self._download_toast_shown: bool = False
 
     @Property(bool, notify=listeningChanged)
     def isListening(self) -> bool:
         return self._is_listening
+
+    @Property(bool, notify=processingChanged)
+    def isProcessing(self) -> bool:
+        return self._is_processing
+
+    @Property(str, notify=statusTextChanged)
+    def statusText(self) -> str:
+        return self._status_text
 
     @Property(str, notify=partialChanged)
     def partialText(self) -> str:
@@ -47,13 +61,13 @@ class VoiceBridge(QObject):
 
     @Slot(str)
     def toggleListeningFor(self, owner: str) -> None:
-        """Dinleme açıksa durdurur; kapalıysa `owner` düğmesi adına başlatır.
-
-        Sonuç sinyali tüm mikrofon düğmelerine ulaşır; sahip kimliği olmadan her açık alan
-        (arama kutusu dahil) aynı metni yazıyordu.
-        """
+        """Dinleme açıksa durdurur; indirmedeyse iptal eder; kapalıysa `owner` adına başlatır."""
         if self._is_listening:
             self.stopListening()
+            return
+        if self._is_processing:
+            if self._stage == "downloading" and self._worker is not None:
+                self._worker.stop()
             return
         self._active_owner = owner
         self.activeOwnerChanged.emit(owner)
@@ -61,30 +75,103 @@ class VoiceBridge(QObject):
 
     @Slot()
     def startListening(self) -> None:
-        if self._is_listening:
+        """Arka plan ses tanıma işçisini başlatır."""
+        if self._is_listening or self._is_processing:
             return
         try:
             from core.workers.transcription_worker import TranscriptionWorker  # noqa: PLC0415
+
             service = self._container.speech_service
-            self._worker = TranscriptionWorker(service)
-            self._worker.signals.final.connect(self._on_final)
-            self._worker.signals.partial.connect(self._on_partial)
-            self._worker.signals.error.connect(self._on_error)
-            self._worker.signals.finished.connect(self._on_finished)
-            self._worker.start()
-            self._is_listening = True
-            self.listeningChanged.emit(True)
+            worker = TranscriptionWorker(service)
+            worker.signals.started.connect(self._on_started)
+            worker.signals.state_changed.connect(self._on_state_changed)
+            worker.signals.download_progress.connect(self._on_download_progress)
+            worker.signals.final.connect(self._on_final)
+            worker.signals.partial.connect(self._on_partial)
+            worker.signals.error.connect(self._on_error)
+            worker.signals.finished.connect(self._on_finished)
+            self._worker = worker
+            self._download_toast_shown = False
+            self._set_processing(True)
+            worker.start()
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Ses dinleme başlatılamadı: %s", exc)  # l10n: log
+            logger.warning("Failed to start voice listening: %s", exc)
             self._on_error(str(exc))
 
     @Slot()
     def stopListening(self) -> None:
-        if not self._is_listening or not self._worker:
+        """Aktif ses kaydını durdurur; yazıya çevirme arka planda devam eder."""
+        if not self._is_listening or self._worker is None:
             return
         self._worker.stop()
-        self._is_listening = False
-        self.listeningChanged.emit(False)
+        self._set_listening(False)
+        self._set_processing(True)
+
+    def _set_listening(self, value: bool) -> None:
+        if self._is_listening == value:
+            return
+        self._is_listening = value
+        self.listeningChanged.emit(value)
+
+    def _set_processing(self, value: bool) -> None:
+        if self._is_processing == value:
+            return
+        self._is_processing = value
+        self.processingChanged.emit(value)
+
+    def _set_status_text(self, text: str) -> None:
+        if self._status_text == text:
+            return
+        self._status_text = text
+        self.statusTextChanged.emit(text)
+
+    def _on_started(self) -> None:
+        self._stage = "recording"
+        self._set_processing(False)
+        self._set_listening(True)
+        self._set_status_text("")
+
+    def _on_state_changed(self, state: str) -> None:
+        self._stage = state
+        if state == "downloading":
+            self._set_processing(True)
+            self._set_status_text(
+                tr("voice_downloading_status", "Ses modeli indiriliyor (%{percent})...").format(
+                    percent=0
+                )
+            )
+            self._publish_download_toast()
+            return
+        if state == "loading":
+            self._set_processing(True)
+            self._set_status_text(tr("voice_loading_status", "Ses modeli yükleniyor..."))
+            return
+        if state == "transcribing":
+            self._set_listening(False)
+            self._set_processing(True)
+            self._set_status_text(tr("voice_transcribing_status", "Yazıya çevriliyor..."))
+
+    def _publish_download_toast(self) -> None:
+        if self._download_toast_shown or not self._event_bus:
+            return
+        self._download_toast_shown = True
+        self._event_bus.publish(
+            "toast.show",
+            message=tr(
+                "voice_model_downloading_toast",
+                "Türkçe ses modeli ilk kullanım için indiriliyor (~574 MB)...",
+            ),
+            type_="info",
+        )
+
+    def _on_download_progress(self, percent: int) -> None:
+        if self._stage != "downloading":
+            return
+        self._set_status_text(
+            tr("voice_downloading_status", "Ses modeli indiriliyor (%{percent})...").format(
+                percent=percent
+            )
+        )
 
     def _on_final(self, text: str) -> None:
         cleaned = text.strip()
@@ -96,14 +183,14 @@ class VoiceBridge(QObject):
         self.partialChanged.emit(text)
 
     def _on_finished(self) -> None:
-        self._is_listening = False
         self._worker = None
-        self.listeningChanged.emit(False)
+        self._stage = ""
+        self._set_listening(False)
+        self._set_processing(False)
+        self._set_status_text("")
 
     def _on_error(self, message: str) -> None:
-        self._is_listening = False
-        self._worker = None
-        self.listeningChanged.emit(False)
+        self._on_finished()
         if self._event_bus:
             self._event_bus.publish(
                 "toast.show",

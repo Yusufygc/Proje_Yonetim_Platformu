@@ -320,5 +320,13 @@
   "memo_delete_confirm": "Note \"{title}\" will be permanently deleted. This cannot be undone.",
   "stage_show_strip": "Show Stages",
   "stage_hide_strip": "Hide Stages",
-  "summary_add_details_cta": "Add problem statement, target audience or schedule"
+  "summary_add_details_cta": "Add problem statement, target audience or schedule",
+  "voice_start_tooltip": "Voice typing (Microphone)",
+  "voice_stop_tooltip": "Stop listening",
+  "voice_processing_tooltip": "Transcribing...",
+  "voice_loading_status": "Loading speech model...",
+  "voice_downloading_status": "Downloading speech model ({percent}%)...",
+  "voice_transcribing_status": "Transcribing...",
+  "voice_model_downloading_toast": "Downloading Turkish speech model for first use (~574 MB)...",
+  "voice_error_toast": "Speech recognition error: {msg}"
 }

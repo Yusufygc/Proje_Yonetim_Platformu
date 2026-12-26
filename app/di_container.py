@@ -181,7 +181,7 @@ class DIContainer:
 
     @property
     def speech_service(self) -> "SpeechToTextService":
-        """Vosk tabanlı konuşma-metin servisi (lazy — model boot'ta yüklenmez)."""
+        """whisper.cpp tabanlı konuşma-metin servisi (lazy — model boot'ta yüklenmez)."""
         return self.services.speech_to_text
 
     @cached_property

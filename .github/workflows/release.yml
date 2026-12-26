@@ -42,17 +42,6 @@ jobs:
       - name: Pytest
         run: python -m pytest tests/ -q
 
-      # Ses tanıma modeli boyut nedeniyle depoda yok (.gitignore); pakete girmesi için indirilir.
-      - name: Vosk Türkçe modelini indir
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "resources/models/vosk-model-small-tr-0.3")) {
-            Invoke-WebRequest -Uri "https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip" -OutFile model.zip
-            New-Item -ItemType Directory -Force resources/models | Out-Null
-            Expand-Archive model.zip -DestinationPath resources/models
-            Remove-Item model.zip
-          }
-
       - name: Inno Setup
         shell: pwsh
         run: |

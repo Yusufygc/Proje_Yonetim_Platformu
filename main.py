@@ -16,7 +16,7 @@ if getattr(sys, "frozen", False) and sys.platform == "win32":
     _base = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(__file__).parent
     _dll_dirs = [
         _base,
-        _base / "vosk",
+        _base / "pywhispercpp",
         _base / "_sounddevice_data" / "portaudio-binaries",
     ]
     for _d in _dll_dirs:

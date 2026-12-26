@@ -26,9 +26,8 @@ Release iş akışı (`.github/workflows/release.yml`) sırayla şunları yapar:
 
 1. Etiket (`v0.2.0`) ile `version.py` aynı değilse **durur** (`tools/release.py --check-tag "$env:TAG"`).
 2. Sabitlenen bağımlılıkları (`-c requirements-lock.txt`) kurar; `ruff check .` ve `pytest tests/ -q` koşar (kırmızıysa yayın yapılmaz).
-3. Vosk Türkçe modelini `resources/models/vosk-model-small-tr-0.3` altına indirir.
-4. `python build_installer.py`: PyInstaller `--onedir --debug=noarchive` ile derler, **exe özetini `packaging/launcher.sha256` ile doğrular**, Inno Setup 6 ile `ProjeTakipPlatformu-Setup-X.Y.Z.exe` ve `.sha256` üretir.
-5. `gh release create`: kurulum dosyası ve `.sha256` dosyasını `--verify-tag` ile yayınlar; `-` içeren etiket ön sürüm (`--prerelease`) olur.
+3. `python build_installer.py`: PyInstaller `--onedir --debug=noarchive` ile derler, **exe özetini `packaging/launcher.sha256` ile doğrular**, Inno Setup 6 ile `ProjeTakipPlatformu-Setup-X.Y.Z.exe` ve `.sha256` üretir.
+4. `gh release create`: kurulum dosyası ve `.sha256` dosyasını `--verify-tag` ile yayınlar; `-` içeren etiket ön sürüm (`--prerelease`) olur.
 
 ## Kontrol listesi
 
