@@ -14,6 +14,8 @@ Rectangle {
     property bool isSelected: ideaViewModel ? ideaViewModel.selectedIdeaId === model.ideaId : false
     property bool isHovered: cardMouseArea.containsMouse
 
+    signal deleteRequested(int ideaId, string ideaTitle)
+
     color: {
         if (isSelected) return Theme.accentAlpha(themeBridge.currentTheme, 0.15)
         if (isHovered) return themeBridge.surfaceAlt
@@ -29,6 +31,7 @@ Rectangle {
         id: cardMouseArea
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: {
             if (ideaViewModel) ideaViewModel.selectIdea(model.ideaId)
         }
@@ -68,14 +71,17 @@ Rectangle {
 
             AppButton {
                 iconName: "trash-2"
-                btnVariant: "secondary"
-                implicitWidth: 24
-                implicitHeight: 24
-                opacity: isHovered || isSelected ? 1 : 0
+                iconSize: 13
+                btnVariant: "ghost"
+                implicitWidth: 26
+                implicitHeight: 26
+                opacity: isHovered ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.animation.fast } }
-                onClicked: {
-                    if (ideaViewModel) ideaViewModel.deleteIdea(model.ideaId)
-                }
+                onClicked: root.deleteRequested(model.ideaId, model.title || "")
+
+                ToolTip.visible: hovered && isHovered
+                ToolTip.text: i18nBridge.tr("action_delete", "Sil")
+                ToolTip.delay: 350
             }
         }
 

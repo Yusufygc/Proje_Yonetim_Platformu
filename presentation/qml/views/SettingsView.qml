@@ -10,12 +10,10 @@ ScrollView {
 
     ScrollBar.vertical: AppScrollBar { }
 
-    property string pendingFont: settingsViewModel.fontFamily
-
     Column {
         width: parent.width
         padding: 24
-        spacing: 24
+        spacing: 20
 
         // Başlık
         Column {
@@ -131,12 +129,13 @@ ScrollView {
             }
         }
 
-        // ── 2. Yazı Tipi Bölümü ──────────────────────────────────────────────
+        // ── 2. Yazı Tipi Bölümü (anında uygulanır) ───────────────────────────
         AppCard {
             width: parent.width - 48
-            height: 180
+            height: fontCol.implicitHeight + 32
 
             Column {
+                id: fontCol
                 anchors.fill: parent
                 spacing: 14
 
@@ -147,14 +146,16 @@ ScrollView {
                     color: themeBridge.textPrimary
                 }
 
-                Row {
-                    spacing: 12
+                Flow {
+                    width: parent.width
+                    spacing: 10
 
                     Text {
                         text: i18nBridge.tr("settings_font_family", "Yazı Ailesi:")
                         font.pixelSize: 13
                         color: themeBridge.textSecondary
-                        anchors.verticalCenter: parent.verticalCenter
+                        height: 34
+                        verticalAlignment: Text.AlignVCenter
                         width: 100
                     }
 
@@ -162,33 +163,31 @@ ScrollView {
                         model: settingsViewModel.fontFamilies
 
                         Rectangle {
-                            width: 120
-                            height: 32
+                            readonly property bool isActive: settingsViewModel.fontFamily === modelData
+                            width: 132
+                            height: 34
                             radius: 6
-                            color: settingsViewRoot.pendingFont === modelData ? themeBridge.surfaceRaised : "transparent"
-                            border.width: 1
-                            border.color: settingsViewRoot.pendingFont === modelData ? themeBridge.accentStart : themeBridge.border
+                            color: isActive ? themeBridge.surfaceRaised : "transparent"
+                            border.width: isActive ? 2 : 1
+                            border.color: isActive ? themeBridge.accentStart : (fontMouse.containsMouse ? themeBridge.accentStart : themeBridge.border)
 
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData
                                 font.family: modelData
                                 font.pixelSize: 12
+                                font.weight: parent.isActive ? Font.DemiBold : Font.Normal
                                 color: themeBridge.textPrimary
                             }
 
                             MouseArea {
+                                id: fontMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: settingsViewRoot.pendingFont = modelData
+                                onClicked: settingsViewModel.setFontFamily(modelData)
                             }
                         }
-                    }
-
-                    AppButton {
-                        text: i18nBridge.tr("settings_font_apply", "Uygula")
-                        variant: "primary"
-                        onClicked: settingsViewModel.setFontFamily(settingsViewRoot.pendingFont)
                     }
                 }
 
@@ -205,10 +204,11 @@ ScrollView {
                         anchors.fill: parent
                         anchors.margins: 12
                         text: i18nBridge.tr("settings_font_preview_text", "Hızlı kahverengi tilki — The quick brown fox 0123456789")
-                        font.family: settingsViewRoot.pendingFont
+                        font.family: settingsViewModel.fontFamily
                         font.pixelSize: 13
                         color: themeBridge.textPrimary
                         verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
                     }
                 }
             }
@@ -242,13 +242,13 @@ ScrollView {
                     }
 
                     AppButton {
-                        text: "🇹🇷 Türkçe"
+                        text: "Türkçe"
                         variant: settingsViewModel.currentLanguage === "tr" ? "primary" : "secondary"
                         onClicked: settingsViewModel.setLanguage("tr")
                     }
 
                     AppButton {
-                        text: "🇬🇧 English"
+                        text: "English"
                         variant: settingsViewModel.currentLanguage === "en" ? "primary" : "secondary"
                         onClicked: settingsViewModel.setLanguage("en")
                     }

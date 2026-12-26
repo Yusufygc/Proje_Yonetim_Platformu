@@ -79,6 +79,13 @@ ScrollView {
                 AppCard {
                     width: (parent.width - 24) / 3
                     height: 100
+                    hoverable: true
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: navBridge.navigateTo("ideas")
+                    }
 
                     Column {
                         anchors.centerIn: parent
@@ -109,6 +116,13 @@ ScrollView {
                 AppCard {
                     width: (parent.width - 24) / 3
                     height: 100
+                    hoverable: true
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: navBridge.navigateTo("projects")
+                    }
 
                     Column {
                         anchors.centerIn: parent
@@ -139,6 +153,13 @@ ScrollView {
                 AppCard {
                     width: (parent.width - 24) / 3
                     height: 100
+                    hoverable: true
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: navBridge.navigateTo("tasks")
+                    }
 
                     Column {
                         anchors.centerIn: parent
@@ -188,36 +209,42 @@ ScrollView {
                     model: [
                         {
                             icon: "home",
+                            page: "dashboard",
                             color: themeBridge.accentStart,
                             title: i18nBridge.tr("nav_dashboard", "Dashboard"),
                             desc: i18nBridge.tr("info_feat_dashboard_desc", "Aktif proje, görev ve fikir sayıları, yüksek öncelikli açık görevler ve son fikirler.")
                         },
                         {
                             icon: "folder",
+                            page: "projects",
                             color: themeBridge.accentStart,
                             title: i18nBridge.tr("nav_projects", "Projeler"),
                             desc: i18nBridge.tr("info_feat_projects_desc", "Fikirden bakıma süreç aşamaları, kararlar, notlar ve kaynak bağlantıları.")
                         },
                         {
                             icon: "check-square",
+                            page: "tasks",
                             color: themeBridge.success,
                             title: i18nBridge.tr("nav_tasks", "Görevler (WBS)"),
                             desc: i18nBridge.tr("info_feat_tasks_desc", "Hiyerarşik görev ağacı, sürükle-bırak sıralama, kontrol listesi ve filtreler.")
                         },
                         {
                             icon: "lightbulb",
+                            page: "ideas",
                             color: themeBridge.warning,
                             title: i18nBridge.tr("nav_ideas", "Fikir Havuzu"),
                             desc: i18nBridge.tr("info_feat_ideas_desc", "Ham fikirleri kaydedin, durum ve önceliğini izleyin, tek tıkla projeye dönüştürün.")
                         },
                         {
                             icon: "note-sticky",
+                            page: "memo",
                             color: "#EC4899",
                             title: i18nBridge.tr("nav_notes", "Notlarım (Memo)"),
                             desc: i18nBridge.tr("info_feat_memo_desc", "Zengin metin biçimlendirme ve serbest el çizim tuvali ile renkli yapışkan notlar.")
                         },
                         {
                             icon: "chart-bar",
+                            page: "analytics",
                             color: themeBridge.accentEnd,
                             title: i18nBridge.tr("nav_analytics", "Analitik"),
                             desc: i18nBridge.tr("info_feat_analytics_desc", "Dönem bazlı tamamlanma grafikleri, başarı oranı ve performans göstergeleri.")
@@ -226,11 +253,18 @@ ScrollView {
 
                     AppCard {
                         width: (infoViewRoot.width - 48 - 12) / 2
-                        height: 90
+                        height: 86
+                        hoverable: true
+                        padding: 14
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: navBridge.navigateTo(modelData.page)
+                        }
 
                         Row {
                             anchors.fill: parent
-                            anchors.margins: 14
                             spacing: 12
 
                             Rectangle {

@@ -11,6 +11,15 @@ Item {
     anchors.fill: parent
 
     property string currentStatusFilter: "ALL"
+    property int pendingDeleteId: 0
+    property string pendingDeleteTitle: ""
+    property bool deleteConfirmVisible: false
+
+    function requestDeleteIdea(ideaId, ideaTitle) {
+        pendingDeleteId = ideaId
+        pendingDeleteTitle = ideaTitle || ""
+        deleteConfirmVisible = true
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -154,7 +163,11 @@ Item {
                             id: ideaScrollBar
                         }
 
-                        delegate: IdeaCard {}
+                        delegate: IdeaCard {
+                            onDeleteRequested: function(ideaId, ideaTitle) {
+                                ideasViewRoot.requestDeleteIdea(ideaId, ideaTitle)
+                            }
+                        }
 
                         // Boş Durum
                         Item {
@@ -200,6 +213,9 @@ Item {
             IdeaDetailPanel {
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true
+                onDeleteRequested: function(ideaId, ideaTitle) {
+                    ideasViewRoot.requestDeleteIdea(ideaId, ideaTitle)
+                }
             }
         }
     }
@@ -207,5 +223,97 @@ Item {
     // Modal Fikir Dialogu
     IdeaDialog {
         id: ideaDialog
+    }
+
+    // Fikir Silme Onay Modalı
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.62)
+        visible: ideasViewRoot.deleteConfirmVisible
+        z: 10000
+
+        Shortcut {
+            sequence: "Escape"
+            enabled: ideasViewRoot.deleteConfirmVisible
+            onActivated: ideasViewRoot.deleteConfirmVisible = false
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: ideasViewRoot.deleteConfirmVisible = false
+        }
+
+        AppCard {
+            width: Math.min(440, parent.width - 48)
+            height: ideaDelCol.implicitHeight + 40
+            anchors.centerIn: parent
+            padding: 20
+
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                id: ideaDelCol
+                anchors.fill: parent
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.md
+
+                    AppIcon {
+                        name: "trash"
+                        size: 22
+                        color: themeBridge.danger
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    Text {
+                        text: i18nBridge.tr("idea_delete_title", "Fikri Kalıcı Olarak Sil")
+                        font.pixelSize: Theme.typography.sizeH3
+                        font.weight: Theme.typography.weightBold
+                        color: themeBridge.textPrimary
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.35
+                    text: i18nBridge.tr(
+                        "idea_delete_confirm",
+                        "\"{title}\" fikri kalıcı olarak silinecektir. Bu işlem geri alınamaz."
+                    ).replace("{title}", ideasViewRoot.pendingDeleteTitle)
+                    font.pixelSize: Theme.typography.sizeBody
+                    color: themeBridge.textSecondary
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.sm
+
+                    Item { Layout.fillWidth: true }
+
+                    AppButton {
+                        text: i18nBridge.tr("action_cancel", "İptal")
+                        btnVariant: "secondary"
+                        onClicked: ideasViewRoot.deleteConfirmVisible = false
+                    }
+
+                    AppButton {
+                        text: i18nBridge.tr("project_delete_confirm_btn", "Evet, Sil")
+                        btnVariant: "danger"
+                        onClicked: {
+                            var delId = ideasViewRoot.pendingDeleteId
+                            ideasViewRoot.deleteConfirmVisible = false
+                            if (ideaViewModel && delId > 0) {
+                                ideaViewModel.deleteIdea(delId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

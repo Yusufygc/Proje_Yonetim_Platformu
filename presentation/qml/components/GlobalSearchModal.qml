@@ -125,24 +125,113 @@ Rectangle {
                 width: parent.width
                 height: parent.height - 76
 
-                // 1. Yazı Yokken İpucu
+                // 1. Yazı Yokken Hızlı Komutlar & Gezinme
                 Column {
-                    anchors.centerIn: parent
-                    spacing: 8
+                    anchors.fill: parent
+                    spacing: 6
                     visible: !searchInput.text
 
-                    AppIcon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        name: "search"
-                        size: 28
+                    Text {
+                        text: i18nBridge.tr("search_quick_actions", "Hızlı Komutlar").toUpperCase()
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
                         color: themeBridge.textMuted
+                        leftPadding: 8
+                        bottomPadding: 2
                     }
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: i18nBridge.tr("search_hint", "Projelerde, görevlerde ve fikirlerde arama yapın...")
-                        font.pixelSize: 13
-                        color: themeBridge.textMuted
+                    Repeater {
+                        model: [
+                            { "key": "new_project", "icon": "plus", "label": i18nBridge.tr("search_cmd_new_project", "Yeni Proje Oluştur"), "shortcut": "Ctrl+N" },
+                            { "key": "projects", "icon": "folder", "label": i18nBridge.tr("nav_projects", "Projeler"), "shortcut": "" },
+                            { "key": "tasks", "icon": "square-check", "label": i18nBridge.tr("nav_tasks", "Görevler"), "shortcut": "" },
+                            { "key": "ideas", "icon": "lightbulb", "label": i18nBridge.tr("nav_ideas", "Fikirler"), "shortcut": "" },
+                            { "key": "memo", "icon": "note-sticky", "label": i18nBridge.tr("nav_memo", "Notlarım"), "shortcut": "" },
+                            { "key": "analytics", "icon": "chart-bar", "label": i18nBridge.tr("nav_analytics", "Analitik"), "shortcut": "" },
+                            { "key": "toggle_theme", "icon": themeBridge.isDark ? "sun" : "moon", "label": i18nBridge.tr("search_cmd_toggle_theme", "Temayı Değiştir (Açık / Koyu)"), "shortcut": "" }
+                        ]
+
+                        Rectangle {
+                            width: parent.width
+                            height: 40
+                            radius: 8
+                            color: cmdMouse.containsMouse ? themeBridge.surfaceHover : "transparent"
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 10
+
+                                Rectangle {
+                                    width: 26
+                                    height: 26
+                                    radius: 6
+                                    color: Theme.accentAlpha(themeBridge.currentTheme, 0.12)
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    AppIcon {
+                                        name: modelData.icon
+                                        size: 14
+                                        color: themeBridge.accentStart
+                                        anchors.centerIn: parent
+                                    }
+                                }
+
+                                Text {
+                                    text: modelData.label
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                    color: themeBridge.textPrimary
+                                    width: parent.width - 110
+                                    elide: Text.ElideRight
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+
+                                Item {
+                                    width: 60
+                                    height: parent.height
+
+                                    Text {
+                                        visible: modelData.shortcut !== ""
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.shortcut
+                                        font.pixelSize: 10
+                                        font.weight: Font.DemiBold
+                                        color: themeBridge.textMuted
+                                    }
+
+                                    AppIcon {
+                                        visible: modelData.shortcut === "" && cmdMouse.containsMouse
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: "corner-down-left"
+                                        size: 12
+                                        color: themeBridge.textMuted
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: cmdMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var k = modelData.key;
+                                    searchViewModel.clear();
+                                    navBridge.closeSearch();
+                                    if (k === "new_project") {
+                                        navBridge.createNewProject();
+                                    } else if (k === "toggle_theme") {
+                                        themeBridge.toggleTheme();
+                                    } else {
+                                        navBridge.navigateTo(k);
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

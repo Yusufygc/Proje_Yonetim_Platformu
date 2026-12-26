@@ -10,6 +10,8 @@ AppCard {
     property var idea: ideaViewModel ? ideaViewModel.selectedIdea : ({})
     property bool hasIdea: Boolean(idea && idea.id !== undefined && idea.id !== 0)
 
+    signal deleteRequested(int ideaId, string ideaTitle)
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacing.xl
@@ -105,28 +107,6 @@ AppCard {
                     width: detailScroll.availableWidth - 16
                     spacing: Theme.spacing.lg
 
-                    // Hedef Kullanıcı
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spacing.xs
-                        visible: Boolean(root.idea && root.idea.targetUser && root.idea.targetUser.length > 0)
-
-                        Text {
-                            text: i18nBridge.tr("label_target_user", "Hedef Kullanıcı")
-                            font.pixelSize: Theme.typography.sizeSmall
-                            font.weight: Theme.typography.weightSemiBold
-                            color: themeBridge.textSecondary
-                        }
-
-                        Text {
-                            text: root.idea.targetUser || ""
-                            font.pixelSize: Theme.typography.sizeBody
-                            color: themeBridge.textPrimary
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
-                        }
-                    }
-
                     // Problem
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -142,8 +122,8 @@ AppCard {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: probText.implicitHeight + 20
-                            radius: Theme.radius.small
+                            implicitHeight: probText.implicitHeight + 24
+                            radius: Theme.radius.medium
                             color: themeBridge.surfaceAlt
                             border.color: themeBridge.border
                             border.width: 1
@@ -153,11 +133,12 @@ AppCard {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                anchors.margins: 10
+                                anchors.margins: 12
                                 text: root.idea.problem || ""
                                 font.pixelSize: Theme.typography.sizeBody
                                 color: themeBridge.textPrimary
                                 wrapMode: Text.Wrap
+                                lineHeight: 1.4
                             }
                         }
                     }
@@ -177,8 +158,8 @@ AppCard {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: solText.implicitHeight + 20
-                            radius: Theme.radius.small
+                            implicitHeight: solText.implicitHeight + 24
+                            radius: Theme.radius.medium
                             color: themeBridge.surfaceAlt
                             border.color: themeBridge.border
                             border.width: 1
@@ -188,11 +169,73 @@ AppCard {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                anchors.margins: 10
+                                anchors.margins: 12
                                 text: root.idea.solution || ""
                                 font.pixelSize: Theme.typography.sizeBody
                                 color: themeBridge.textPrimary
                                 wrapMode: Text.Wrap
+                                lineHeight: 1.4
+                            }
+                        }
+                    }
+
+                    // 2 sütunlu meta özeti (Hedef Kullanıcı & Kaynak URL)
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width >= 420 ? 2 : 1
+                        columnSpacing: Theme.spacing.lg
+                        rowSpacing: Theme.spacing.md
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: Theme.spacing.xs
+
+                            Text {
+                                text: i18nBridge.tr("label_target_user", "Hedef Kullanıcı")
+                                font.pixelSize: Theme.typography.sizeSmall
+                                font.weight: Theme.typography.weightSemiBold
+                                color: themeBridge.textSecondary
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: (root.idea && root.idea.targetUser && root.idea.targetUser.length > 0)
+                                    ? root.idea.targetUser
+                                    : i18nBridge.tr("summary_empty_meta", "Henüz belirtilmedi")
+                                font.pixelSize: Theme.typography.sizeBody
+                                color: (root.idea && root.idea.targetUser && root.idea.targetUser.length > 0)
+                                    ? themeBridge.textPrimary
+                                    : themeBridge.textMuted
+                                wrapMode: Text.Wrap
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: Theme.spacing.xs
+                            visible: Boolean(root.idea && root.idea.sourceLink && root.idea.sourceLink.length > 0)
+
+                            Text {
+                                text: i18nBridge.tr("label_source_url", "Kaynak URL")
+                                font.pixelSize: Theme.typography.sizeSmall
+                                font.weight: Theme.typography.weightSemiBold
+                                color: themeBridge.textSecondary
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.idea.sourceLink || ""
+                                font.pixelSize: Theme.typography.sizeBody
+                                color: Theme.accent(themeBridge.currentTheme)
+                                wrapMode: Text.WrapAnywhere
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: projectSubitemsViewModel.openUrlOrPath(root.idea.sourceLink)
+                                }
                             }
                         }
                     }
@@ -215,29 +258,45 @@ AppCard {
                             font.pixelSize: Theme.typography.sizeBody
                             color: themeBridge.textPrimary
                             wrapMode: Text.Wrap
+                            lineHeight: 1.4
                             Layout.fillWidth: true
                         }
                     }
 
-                    // Kaynak URL
-                    ColumnLayout {
+                    // Projeye dönüştürme ipucu (henüz dönüştürülmemişse)
+                    Rectangle {
                         Layout.fillWidth: true
-                        spacing: Theme.spacing.xs
-                        visible: Boolean(root.idea && root.idea.sourceLink && root.idea.sourceLink.length > 0)
+                        implicitHeight: hintRow.implicitHeight + 20
+                        radius: Theme.radius.medium
+                        color: Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.10 : 0.06)
+                        border.width: 1
+                        border.color: Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.30 : 0.20)
+                        visible: Boolean(root.hasIdea && root.idea && root.idea.status !== "CONVERTED")
 
-                        Text {
-                            text: i18nBridge.tr("label_source_url", "Kaynak URL")
-                            font.pixelSize: Theme.typography.sizeSmall
-                            font.weight: Theme.typography.weightSemiBold
-                            color: themeBridge.textSecondary
-                        }
+                        RowLayout {
+                            id: hintRow
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 10
 
-                        Text {
-                            text: root.idea.sourceLink || ""
-                            font.pixelSize: Theme.typography.sizeBody
-                            color: Theme.accent(themeBridge.currentTheme)
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
+                            AppIcon {
+                                name: "lightbulb"
+                                size: 16
+                                color: themeBridge.accentStart
+                                Layout.alignment: Qt.AlignTop
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: i18nBridge.tr(
+                                    "idea_convert_hint",
+                                    "Hazır olduğunda bu fikri tek tıkla varsayılan aşamalarıyla birlikte bir projeye dönüştürebilirsin."
+                                )
+                                font.pixelSize: 12
+                                color: themeBridge.textSecondary
+                                wrapMode: Text.WordWrap
+                                lineHeight: 1.35
+                            }
                         }
                     }
                 }
@@ -258,8 +317,8 @@ AppCard {
                     text: i18nBridge.tr("action_delete", "Sil")
                     btnVariant: "danger"
                     onClicked: {
-                        if (ideaViewModel && root.hasIdea) {
-                            ideaViewModel.deleteIdea(root.idea.id)
+                        if (root.hasIdea) {
+                            root.deleteRequested(root.idea.id, root.idea.title || "")
                         }
                     }
                 }
