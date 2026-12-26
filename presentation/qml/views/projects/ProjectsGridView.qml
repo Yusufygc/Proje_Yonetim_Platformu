@@ -86,6 +86,11 @@ Item {
             width: gridScroll.availableWidth - 14
             columns: cols
             spacing: spacingVal
+            property int hoveredProjectId: -1
+
+            onVisibleChanged: {
+                if (!visible) hoveredProjectId = -1;
+            }
 
             Repeater {
                 model: projectViewModel ? projectViewModel.model : null
@@ -94,15 +99,31 @@ Item {
                     id: gridCard
                     width: gridLayout.cardWidth
                     height: 176
-                    hoverable: true
+                    hoverable: false
                     padding: Theme.spacing.lg
 
-                    readonly property bool isSelected: projectViewModel && projectViewModel.selectedProjectId === model.projectId
+                    readonly property bool isSelected: Boolean(projectViewModel && projectViewModel.selectedProjectId === model.projectId)
+                    readonly property bool isCardHovered: gridLayout.hoveredProjectId === model.projectId
+
+                    color: isCardHovered
+                        ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt)
+                        : themeBridge.surface
                     border.width: isSelected ? 1.5 : 1
-                    border.color: isSelected ? themeBridge.accentStart : (isHovered ? themeBridge.accentStart : themeBridge.border)
+                    border.color: (isSelected || isCardHovered) ? themeBridge.accentStart : themeBridge.border
+
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (hovered) {
+                                gridLayout.hoveredProjectId = model.projectId;
+                            } else if (gridLayout.hoveredProjectId === model.projectId) {
+                                gridLayout.hoveredProjectId = -1;
+                            }
+                        }
+                    }
 
                     MouseArea {
                         anchors.fill: parent
+                        hoverEnabled: false
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             projectViewModel.selectProject(model.projectId);

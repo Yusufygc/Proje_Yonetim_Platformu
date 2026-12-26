@@ -11,26 +11,37 @@ Rectangle {
     height: 96
     radius: Theme.radius.medium
 
+    readonly property var ownerList: ListView.view
     property bool isSelected: ideaViewModel ? ideaViewModel.selectedIdeaId === model.ideaId : false
-    property bool isHovered: cardMouseArea.containsMouse
+    property bool isHovered: ownerList ? (ownerList.hoveredIdeaId === model.ideaId) : cardHover.hovered
 
     signal deleteRequested(int ideaId, string ideaTitle)
 
     color: {
         if (isSelected) return Theme.accentAlpha(themeBridge.currentTheme, 0.15)
-        if (isHovered) return themeBridge.surfaceAlt
+        if (isHovered) return themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt
         return themeBridge.surface
     }
 
     border.color: isSelected ? Theme.accent(themeBridge.currentTheme) : themeBridge.border
     border.width: isSelected ? 1.5 : 1
 
-    Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
+    HoverHandler {
+        id: cardHover
+        onHoveredChanged: {
+            if (!root.ownerList) return
+            if (hovered) {
+                root.ownerList.hoveredIdeaId = model.ideaId
+            } else if (root.ownerList.hoveredIdeaId === model.ideaId) {
+                root.ownerList.hoveredIdeaId = -1
+            }
+        }
+    }
 
     MouseArea {
         id: cardMouseArea
         anchors.fill: parent
-        hoverEnabled: true
+        hoverEnabled: false
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             if (ideaViewModel) ideaViewModel.selectIdea(model.ideaId)

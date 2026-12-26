@@ -20,7 +20,7 @@ Item {
             width: root.showLabel ? parent.width - 36 : parent.width
             height: root.barHeight
             radius: root.barHeight / 2
-            color: themeBridge.surfaceRaised
+            color: themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.border
             anchors.verticalCenter: parent.verticalCenter
 
             Rectangle {

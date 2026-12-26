@@ -8,12 +8,12 @@ Rectangle {
     property bool isHovered: hoverArea.containsMouse
 
     radius: 12
-    color: isHovered && hoverable ? themeBridge.surfaceRaised : themeBridge.surface
+    color: isHovered && hoverable ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : themeBridge.surface
     border.width: 1
     border.color: isHovered && hoverable ? themeBridge.accentStart : themeBridge.border
 
-    Behavior on color { ColorAnimation { duration: 150 } }
-    Behavior on border.color { ColorAnimation { duration: 150 } }
+    Behavior on color { enabled: cardRoot.hoverable; ColorAnimation { duration: 80 } }
+    Behavior on border.color { enabled: cardRoot.hoverable; ColorAnimation { duration: 80 } }
 
     MouseArea {
         id: hoverArea

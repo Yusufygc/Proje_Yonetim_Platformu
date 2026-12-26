@@ -16,8 +16,8 @@ Rectangle {
     radius: Theme.radius.small
 
     property bool isSelected: taskViewModel ? taskViewModel.selectedTaskId === model.taskId : false
-    // MouseArea.containsMouse çocuk butonların üstünde false olur; HoverHandler pasif olduğu için satırın tamamını izler
-    property bool isHovered: rowHoverHandler.hovered
+    // Tek aktif hover satırı: ownerList.hoveredTaskId üzerinden yalnızca tek satır yanar
+    property bool isHovered: ownerList ? (ownerList.hoveredTaskId === model.taskId) : rowHoverHandler.hovered
     property bool isDraggedItem: ownerList ? ownerList.draggedTaskId === model.taskId : false
     property bool isDropBefore: ownerList ? (ownerList.dropTargetTaskId === model.taskId && ownerList.dropPosition === "before" && !isDraggedItem) : false
     property bool isDropAfter: ownerList ? (ownerList.dropTargetTaskId === model.taskId && ownerList.dropPosition === "after" && !isDraggedItem) : false
@@ -28,17 +28,23 @@ Rectangle {
     color: {
         if (isDropInto) return Theme.accentAlpha(themeBridge.currentTheme, 0.22)
         if (isSelected) return Theme.accentAlpha(themeBridge.currentTheme, 0.15)
-        if (isHovered) return themeBridge.hoverOverlay
+        if (isHovered) return themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt
         return "transparent"
     }
 
     border.color: (isDropInto || isSelected) ? Theme.accent(themeBridge.currentTheme) : "transparent"
     border.width: isDropInto ? 2 : 1
 
-    Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
-
     HoverHandler {
         id: rowHoverHandler
+        onHoveredChanged: {
+            if (!root.ownerList) return
+            if (hovered) {
+                root.ownerList.hoveredTaskId = model.taskId
+            } else if (root.ownerList.hoveredTaskId === model.taskId) {
+                root.ownerList.hoveredTaskId = -1
+            }
+        }
     }
 
     // Üst/Alt Sürükle-Bırak Hedef Çizgileri

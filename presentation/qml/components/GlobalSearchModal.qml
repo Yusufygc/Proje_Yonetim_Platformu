@@ -127,9 +127,15 @@ Rectangle {
 
                 // 1. Yazı Yokken Hızlı Komutlar & Gezinme
                 Column {
+                    id: quickCmdCol
                     anchors.fill: parent
                     spacing: 6
                     visible: !searchInput.text
+                    property int hoveredCmdIndex: -1
+
+                    onVisibleChanged: {
+                        if (!visible) hoveredCmdIndex = -1;
+                    }
 
                     Text {
                         text: i18nBridge.tr("search_quick_actions", "Hızlı Komutlar").toUpperCase()
@@ -155,7 +161,15 @@ Rectangle {
                             width: parent.width
                             height: 40
                             radius: 8
-                            color: cmdMouse.containsMouse ? themeBridge.surfaceHover : "transparent"
+                            readonly property bool isHovered: quickCmdCol.hoveredCmdIndex === index
+                            color: isHovered ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : "transparent"
+
+                            HoverHandler {
+                                onHoveredChanged: {
+                                    if (hovered) quickCmdCol.hoveredCmdIndex = index;
+                                    else if (quickCmdCol.hoveredCmdIndex === index) quickCmdCol.hoveredCmdIndex = -1;
+                                }
+                            }
 
                             Row {
                                 anchors.fill: parent
@@ -203,7 +217,7 @@ Rectangle {
                                     }
 
                                     AppIcon {
-                                        visible: modelData.shortcut === "" && cmdMouse.containsMouse
+                                        visible: modelData.shortcut === "" && parent.parent.parent.isHovered
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         name: "corner-down-left"
@@ -216,7 +230,7 @@ Rectangle {
                             MouseArea {
                                 id: cmdMouse
                                 anchors.fill: parent
-                                hoverEnabled: true
+                                hoverEnabled: false
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     var k = modelData.key;
@@ -261,8 +275,10 @@ Rectangle {
                     ScrollBar.vertical: AppScrollBar { }
 
                     Column {
+                        id: searchResCol
                         width: searchScroll.availableWidth - 14
                         spacing: 6
+                        property int hoveredResultIndex: -1
 
                         Repeater {
                             model: searchViewModel.results
@@ -271,7 +287,15 @@ Rectangle {
                                 width: parent.width
                                 height: 54
                                 radius: 8
-                                color: resMouse.containsMouse ? themeBridge.surfaceHover : "transparent"
+                                readonly property bool isHovered: searchResCol.hoveredResultIndex === index
+                                color: isHovered ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : "transparent"
+
+                                HoverHandler {
+                                    onHoveredChanged: {
+                                        if (hovered) searchResCol.hoveredResultIndex = index;
+                                        else if (searchResCol.hoveredResultIndex === index) searchResCol.hoveredResultIndex = -1;
+                                    }
+                                }
 
                                 Row {
                                     anchors.fill: parent
@@ -333,14 +357,14 @@ Rectangle {
                                         size: 13
                                         color: themeBridge.textMuted
                                         anchors.verticalCenter: parent.verticalCenter
-                                        visible: resMouse.containsMouse
+                                        visible: parent.parent.isHovered
                                     }
                                 }
 
                                 MouseArea {
                                     id: resMouse
                                     anchors.fill: parent
-                                    hoverEnabled: true
+                                    hoverEnabled: false
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: searchViewModel.selectItem(modelData.type, modelData.id)
                                 }

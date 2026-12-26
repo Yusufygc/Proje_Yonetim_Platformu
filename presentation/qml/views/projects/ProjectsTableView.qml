@@ -156,26 +156,55 @@ AppCard {
             boundsBehavior: Flickable.StopAtBounds
             model: projectViewModel ? projectViewModel.model : null
 
+            property int hoveredProjectId: -1
+
+            onVisibleChanged: {
+                if (!visible) hoveredProjectId = -1;
+            }
+
+            Connections {
+                target: projectViewModel ? projectViewModel.model : null
+                function onModelReset() { tableList.hoveredProjectId = -1; }
+            }
+
             ScrollBar.vertical: AppScrollBar { }
 
             delegate: Rectangle {
                 id: rowItem
                 width: tableList.width - 14
                 height: 56
+                readonly property bool isRowSelected: Boolean(projectViewModel && projectViewModel.selectedProjectId === model.projectId)
+                readonly property bool isRowHovered: tableList.hoveredProjectId === model.projectId
+
                 color: {
-                    if (rowMouse.containsMouse) return themeBridge.surfaceRaised;
-                    if (projectViewModel && projectViewModel.selectedProjectId === model.projectId)
-                        return Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.14 : 0.07);
+                    if (isRowSelected) {
+                        return Theme.accentAlpha(
+                            themeBridge.currentTheme,
+                            themeBridge.isDark ? (isRowHovered ? 0.22 : 0.14) : (isRowHovered ? 0.14 : 0.08)
+                        );
+                    }
+                    if (isRowHovered) {
+                        return themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt;
+                    }
                     return "transparent";
                 }
                 radius: Theme.radius.small
 
-                Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
+                HoverHandler {
+                    id: rowHover
+                    onHoveredChanged: {
+                        if (hovered) {
+                            tableList.hoveredProjectId = model.projectId;
+                        } else if (tableList.hoveredProjectId === model.projectId) {
+                            tableList.hoveredProjectId = -1;
+                        }
+                    }
+                }
 
                 MouseArea {
                     id: rowMouse
                     anchors.fill: parent
-                    hoverEnabled: true
+                    hoverEnabled: false
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         projectViewModel.selectProject(model.projectId);

@@ -143,6 +143,7 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
 
                     property int draggedTaskId: 0
+                    property int hoveredTaskId: -1
                     property string draggedTaskTitle: ""
                     property int dropTargetTaskId: 0
                     property string dropPosition: "" // "before" | "after" | "into"

@@ -14,8 +14,10 @@ Rectangle {
     property string priority: "MEDIUM"
     property int progress: 0
     property bool isSelected: false
+    property bool isHovered: false
 
     signal clicked()
+    signal hoverChanged(bool hovered)
 
     width: parent ? parent.width : 260
     height: 76
@@ -23,20 +25,21 @@ Rectangle {
 
     color: {
         if (root.isSelected) return Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.20 : 0.10);
-        if (mouseArea.containsMouse) return themeBridge.surfaceRaised;
-        return themeBridge.surfaceAlt;
+        if (root.isHovered) return themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt;
+        return themeBridge.surface;
     }
 
     border.width: root.isSelected ? 1.5 : 1
-    border.color: root.isSelected ? themeBridge.accentStart : (mouseArea.containsMouse ? themeBridge.border : "transparent")
+    border.color: root.isSelected ? themeBridge.accentStart : (root.isHovered ? themeBridge.border : "transparent")
 
-    Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
-    Behavior on border.color { ColorAnimation { duration: Theme.animation.fast } }
+    HoverHandler {
+        onHoveredChanged: root.hoverChanged(hovered)
+    }
 
     MouseArea {
         id: mouseArea
         anchors.fill: parent
-        hoverEnabled: true
+        hoverEnabled: false
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }
