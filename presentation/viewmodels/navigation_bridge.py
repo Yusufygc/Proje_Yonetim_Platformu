@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -22,6 +23,7 @@ class NavigationBridge(QObject):
     sidebarCollapsedChanged = Signal(bool)
     searchModalOpenChanged = Signal(bool)
     toastRequested = Signal(str, str, int)  # message, type, duration_ms
+    toastActionChanged = Signal()
 
     def __init__(
         self,
@@ -37,6 +39,8 @@ class NavigationBridge(QObject):
         self._sidebar_collapsed = False
         self._prefs.save_sidebar_collapsed(False)
         self._search_modal_open = False
+        self._toast_action_label: str = ""
+        self._toast_action_callback: Optional[Callable[[], None]] = None
 
         self._event_bus.subscribe("toast.show", self._on_bus_toast)
 
@@ -44,7 +48,37 @@ class NavigationBridge(QObject):
         """EventBus üzerinden gelen toast bildirimini QML sinyaline dönüştürür."""
         toast_type = str(kwargs.get("type", type_))
         duration = int(kwargs.get("duration", 3000))
+        action_label = str(kwargs.get("action_label", "") or "")
+        callback = kwargs.get("on_action")
+        if action_label and callable(callback):
+            self._toast_action_label = action_label
+            self._toast_action_callback = callback
+        else:
+            self._toast_action_label = ""
+            self._toast_action_callback = None
+        self.toastActionChanged.emit()
         self.toastRequested.emit(str(message), toast_type, duration)
+
+    @Property(str, notify=toastActionChanged)
+    def toastActionLabel(self) -> str:
+        return self._toast_action_label
+
+    @Slot()
+    def triggerToastAction(self) -> None:
+        """Aktif toast eylemini çalıştırıp aksiyon durumunu sıfırlar."""
+        callback = self._toast_action_callback
+        self.clearToastAction()
+        if callback is not None:
+            callback()
+
+    @Slot()
+    def clearToastAction(self) -> None:
+        """Aktif toast eylemini temizler."""
+        if not self._toast_action_label and self._toast_action_callback is None:
+            return
+        self._toast_action_label = ""
+        self._toast_action_callback = None
+        self.toastActionChanged.emit()
 
     @Property(str, notify=currentPageChanged)
     def currentPage(self) -> str:

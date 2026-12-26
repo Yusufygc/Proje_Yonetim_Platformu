@@ -7,7 +7,7 @@ Rectangle {
     property string toastType: "info"
     property int duration: 3000
 
-    implicitWidth: Math.min(500, Math.max(280, contentRow.implicitWidth + 32))
+    implicitWidth: Math.min(560, Math.max(280, contentRow.implicitWidth + 32))
     implicitHeight: 44
     radius: 22
 
@@ -32,6 +32,7 @@ Rectangle {
         onTriggered: {
             toastRoot.opacity = 0.0
             toastRoot.y = -50
+            if (navBridge) navBridge.clearToastAction()
         }
     }
 
@@ -62,6 +63,37 @@ Rectangle {
             elide: Text.ElideRight
             maximumLineCount: 1
             anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Rectangle {
+            visible: navBridge && navBridge.toastActionLabel !== ""
+            height: 26
+            width: actionText.implicitWidth + 16
+            radius: 13
+            color: actionMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(1, 1, 1, 0.22)
+            anchors.verticalCenter: parent.verticalCenter
+
+            Text {
+                id: actionText
+                anchors.centerIn: parent
+                text: navBridge ? navBridge.toastActionLabel : ""
+                font.pixelSize: 12
+                font.weight: Font.Bold
+                color: "#FFFFFF"
+            }
+
+            MouseArea {
+                id: actionMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    hideTimer.stop()
+                    toastRoot.opacity = 0.0
+                    toastRoot.y = -50
+                    if (navBridge) navBridge.triggerToastAction()
+                }
+            }
         }
     }
 

@@ -122,11 +122,12 @@ def test_navigation_bridge_routing_and_sidebar_toggle(qapp: QApplication, contai
     bridge.toggleSidebar()
     assert bridge.sidebarCollapsed == initial_collapsed
 
-    assert len(bridge.modules) >= 9
+    assert len(bridge.modules) >= 10
     keys = [m["page_key"] for m in bridge.modules]
     assert "dashboard" in keys
     assert "projects" in keys
     assert "tasks" in keys
+    assert "guide" in keys
 
 
 def test_navigation_bridge_toast_event_handling(qapp: QApplication, container: DIContainer) -> None:
@@ -652,11 +653,17 @@ def test_analytics_viewmodel(qapp: QApplication, container: DIContainer) -> None
     assert isinstance(avm.kpis["completionRate"], float)
     assert isinstance(avm.kpis["streakDays"], int)
     assert isinstance(avm.kpis["avgCompletionDays"], float)
+    assert isinstance(avm.kpis["completedDelta"], int)
+    assert isinstance(avm.kpis["hasCompletedDelta"], bool)
+    assert isinstance(avm.kpis["avgDaysDelta"], float)
+    assert isinstance(avm.kpis["hasAvgDaysDelta"], bool)
+    assert isinstance(avm.kpis["openTotal"], int)
     assert isinstance(avm.flowSeries, list)
     assert [s["key"] for s in avm.statusDistribution] == ["TODO", "IN_PROGRESS", "WAITING", "BLOCKED", "DONE", "CANCELLED"]
     assert len(avm.heatmap["cells"]) == 84
     assert isinstance(avm.timeSeries, list)
     assert isinstance(avm.priorityDistribution, list)
+    assert all("openValue" in p for p in avm.priorityDistribution)
     assert isinstance(avm.projectDistribution, list)
 
     avm.setPeriod("monthly")
@@ -957,33 +964,56 @@ def test_qml_main_window_loads_successfully(qapp: QApplication, container: DICon
     assert len(engine.rootObjects()) > 0
 
     # Tüm sayfalar arası geçiş testi
-    for page_key in ["dashboard", "projects", "ideas", "tasks", "memo", "analytics", "archive", "info", "settings"]:
+    for page_key in ["dashboard", "projects", "ideas", "tasks", "memo", "analytics", "archive", "guide", "info", "settings"]:
         nb.navigateTo(page_key)
         qapp.processEvents()
 
+    from PySide6.QtCore import QCoreApplication, QEvent, QThreadPool  # noqa: PLC0415
     from PySide6.QtQml import QQmlComponent  # noqa: PLC0415
-    for view_file in [
-        "presentation/qml/views/DashboardView.qml",
-        "presentation/qml/views/ProjectsView.qml",
-        "presentation/qml/views/IdeasView.qml",
-        "presentation/qml/views/TasksView.qml",
-        "presentation/qml/views/MemoView.qml",
-        "presentation/qml/views/AnalyticsView.qml",
-        "presentation/qml/views/ArchiveView.qml",
-        "presentation/qml/views/InfoView.qml",
-        "presentation/qml/views/SettingsView.qml",
-        "presentation/qml/dialogs/ProjectDialog.qml",
-        "presentation/qml/dialogs/TaskDialog.qml",
-        "presentation/qml/dialogs/IdeaDialog.qml",
-        "presentation/qml/dialogs/UpdateDialog.qml",
-        "presentation/qml/components/GlobalSearchModal.qml",
-    ]:
-        comp = QQmlComponent(engine, view_file)
-        errs = [e.toString() for e in comp.errors()]
-        assert comp.isReady(), f"Bileşen yüklenemedi {view_file}: {errs}"
-        obj = comp.create()
-        assert obj is not None
-        qapp.processEvents()
+
+    created_objs: list[object] = []
+    try:
+        for view_file in [
+            "presentation/qml/views/DashboardView.qml",
+            "presentation/qml/views/ProjectsView.qml",
+            "presentation/qml/views/IdeasView.qml",
+            "presentation/qml/views/TasksView.qml",
+            "presentation/qml/views/MemoView.qml",
+            "presentation/qml/views/AnalyticsView.qml",
+            "presentation/qml/views/ArchiveView.qml",
+            "presentation/qml/views/GuideView.qml",
+            "presentation/qml/views/InfoView.qml",
+            "presentation/qml/views/SettingsView.qml",
+            "presentation/qml/dialogs/ProjectDialog.qml",
+            "presentation/qml/dialogs/TaskDialog.qml",
+            "presentation/qml/dialogs/IdeaDialog.qml",
+            "presentation/qml/dialogs/UpdateDialog.qml",
+            "presentation/qml/components/GlobalSearchModal.qml",
+        ]:
+            comp = QQmlComponent(engine, view_file)
+            errs = [e.toString() for e in comp.errors()]
+            assert comp.isReady(), f"Bileşen yüklenemedi {view_file}: {errs}"
+            obj = comp.create()
+            assert obj is not None
+            created_objs.append(obj)
+            qapp.processEvents()
+    finally:
+        for obj in created_objs:
+            if hasattr(obj, "deleteLater"):
+                try:
+                    obj.deleteLater()
+                except RuntimeError:
+                    pass
+        for root_obj in engine.rootObjects():
+            if hasattr(root_obj, "close"):
+                try:
+                    root_obj.close()
+                except RuntimeError:
+                    pass
+        vb.shutdown()
+        QThreadPool.globalInstance().waitForDone(3000)
+        engine.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_window_geometry_persistence_and_centering(qapp: QApplication, container: DIContainer) -> None:
@@ -1507,6 +1537,157 @@ def test_project_viewmodel_when_selected_project_archived_should_advance_selecti
 
     ids = [p.id for p in container.services.project.get_all_projects(include_archived=False)]
     assert p1.id in ids
+
+
+def test_navigation_bridge_toast_action_when_triggered_should_invoke_and_clear(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    bridge = NavigationBridge(container.prefs, container.event_bus, parent=qapp)
+    called: list[str] = []
+
+    container.event_bus.publish(
+        "toast.show",
+        message="Silindi",
+        type_="info",
+        duration=5000,
+        action_label="Geri Al",
+        on_action=lambda: called.append("undo"),
+    )
+
+    assert bridge.toastActionLabel == "Geri Al"
+    bridge.triggerToastAction()
+    assert called == ["undo"]
+    assert bridge.toastActionLabel == ""
+
+    container.event_bus.publish(
+        "toast.show",
+        message="Bilgi",
+        type_="info",
+        action_label="Geri Al",
+        on_action=lambda: called.append("never"),
+    )
+    bridge.clearToastAction()
+    assert bridge.toastActionLabel == ""
+    bridge.triggerToastAction()
+    assert called == ["undo"]
+
+
+def test_task_viewmodel_undo_when_status_toggled_or_subtree_deleted_should_restore(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    from PySide6.QtCore import QThreadPool  # noqa: PLC0415
+
+    project = container.services.project.create_project("Geri Al Projesi")
+    parent = container.services.task.create_task(project.id, "Ana Görev", status="TODO")
+    child = container.services.task.create_task(
+        project.id, "Alt Görev", parent_task_id=parent.id, status="TODO"
+    )
+    container.services.task.add_checklist_item(child.id, "Madde 1")
+    item_done = container.services.task.add_checklist_item(child.id, "Madde 2")
+    container.services.task.toggle_checklist_item(item_done.id)
+
+    nb = NavigationBridge(container.prefs, container.event_bus, parent=qapp)
+    tvm = TaskViewModel(container, parent=qapp)
+    tvm.selectProject(project.id)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    # Durum değiştirme → Geri Al
+    tvm.toggleTaskStatus(parent.id)
+    assert container.services.task.get_task(parent.id).status == "DONE"
+    assert nb.toastActionLabel != ""
+    nb.triggerToastAction()
+    assert container.services.task.get_task(parent.id).status == "IN_PROGRESS"
+
+    # Görev + alt görev + checklist silme → Geri Al
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+    tvm.deleteTask(parent.id)
+    assert container.services.task.get_tasks(project.id) == []
+    assert nb.toastActionLabel != ""
+    nb.triggerToastAction()
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    restored = container.services.task.get_tasks(project.id)
+    assert len(restored) == 2
+    r_parent = next(t for t in restored if t.parent_task_id is None)
+    r_child = next(t for t in restored if t.parent_task_id == r_parent.id)
+    assert r_parent.title == "Ana Görev"
+    assert r_child.title == "Alt Görev"
+    assert [(c.text, c.is_done) for c in r_child.checklist_items] == [("Madde 1", False), ("Madde 2", True)]
+
+
+def test_dashboard_viewmodel_in_progress_tasks_when_completed_should_refresh(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    from PySide6.QtCore import QThreadPool  # noqa: PLC0415
+
+    project = container.services.project.create_project("Aktif Pano Projesi")
+    task = container.services.task.create_task(project.id, "Devam eden iş", status="IN_PROGRESS")
+    dvm = DashboardViewModel(container.dashboard_controller, parent=qapp)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    assert [t["id"] for t in dvm.inProgressTasks] == [task.id]
+
+    container.task_controller.toggle_status(task.id)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+    assert dvm.inProgressTasks == []
+
+
+def test_search_viewmodel_quick_capture_and_task_focus(
+    qapp: QApplication, container: DIContainer
+) -> None:
+    from PySide6.QtCore import QThreadPool  # noqa: PLC0415
+
+    project = container.services.project.create_project("Hızlı Yakalama Projesi")
+    nb = NavigationBridge(container.prefs, container.event_bus, parent=qapp)
+    tvm = TaskViewModel(container, parent=qapp)
+    svm = SearchViewModel(container, nb, parent=qapp)
+
+    assert svm.quickCreateTask(project.id, "Paletten görev") is True
+    assert svm.quickCreateTask(0, "Projesi yok") is False
+    assert svm.quickCreateTask(project.id, "   ") is False
+    assert svm.quickCreateIdea("Paletten fikir") is True
+    assert svm.quickCreateIdea("  ") is False
+
+    created_task = next(
+        t for t in container.services.task.get_tasks(project.id) if t.title == "Paletten görev"
+    )
+    assert any(i.title == "Paletten fikir" for i in container.services.idea.get_all_ideas())
+
+    svm._on_search_completed({
+        "projects": [],
+        "tasks": [{"id": created_task.id, "project_id": project.id, "title": created_task.title, "description": ""}],
+        "ideas": [],
+    })
+    svm.selectItem("task", created_task.id)
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+
+    assert nb.currentPage == "tasks"
+    assert tvm.selectedProjectId == project.id
+    assert tvm.selectedTaskId == created_task.id
+
+
+def test_guide_screenshots_when_checked_should_all_exist_and_be_non_empty() -> None:
+    guide_dir = Path(__file__).resolve().parents[1] / "resources" / "images" / "guide"
+    expected = (
+        "dashboard.png",
+        "projects.png",
+        "tasks.png",
+        "ideas.png",
+        "memo.png",
+        "analytics.png",
+        "search_palette.png",
+        "settings.png",
+    )
+    for name in expected:
+        path = guide_dir / name
+        assert path.is_file(), f"Eksik kılavuz ekran görüntüsü: {path}"
+        assert path.stat().st_size > 10_000, f"Kılavuz ekran görüntüsü beklenmedik şekilde küçük: {path}"
 
 
 

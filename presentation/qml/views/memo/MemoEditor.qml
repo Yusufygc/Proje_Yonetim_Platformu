@@ -6,6 +6,7 @@ import "../../theme"
 
 AppCard {
     id: root
+    objectName: "memoEditor"
     padding: Theme.spacing.lg
     clip: true
 
@@ -14,6 +15,14 @@ AppCard {
     property int currentTab: 0
     property int loadedMemoId: 0
     property bool _isLoadingMemo: false
+    // Çizim tuvali ağırdır; çizim sekmesi ilk kez açılana kadar oluşturulmaz. O zamana dek kayıtlı
+    // çizim burada saklanır ve kaydetme sırasında aynen geri yazılır.
+    property string _pendingDrawingJson: ""
+    property bool _drawingOpened: false
+
+    onCurrentTabChanged: if (currentTab === 2) _drawingOpened = true
+    // Sayfa bellekte kaldığı için bekleyen oto-kayıt sayfadan ayrılırken yazılır.
+    onVisibleChanged: if (!visible) root.flushPendingAutoSave()
 
     signal deleteRequested(int memoId, string memoTitle)
 
@@ -94,6 +103,7 @@ AppCard {
 
                 AppTextInput {
                     id: titleInput
+                    objectName: "memoTitleInput"
                     placeholder: i18nBridge.tr("memo_title_placeholder", "Not Başlığı...")
                     Layout.fillWidth: true
                     showVoiceInput: true
@@ -382,7 +392,10 @@ AppCard {
                 Text {
                     id: markdownPreview
                     width: Math.max(0, previewScroll.availableWidth - (previewScroll.contentHeight > previewScroll.height ? 12 : 0))
-                    text: bodyInput.text.trim().length > 0 ? bodyInput.text : ("*" + i18nBridge.tr("memo_empty_preview", "Önizlenecek içerik bulunmuyor...") + "*")
+                    // Markdown yalnızca önizleme açıkken işlenir; her tuş vuruşunda değil.
+                    text: root.currentTab !== 1 ? ""
+                        : (bodyInput.text.trim().length > 0 ? bodyInput.text
+                           : ("*" + i18nBridge.tr("memo_empty_preview", "Önizlenecek içerik bulunmuyor...") + "*"))
                     textFormat: Text.MarkdownText
                     font.pixelSize: Theme.typography.sizeBody
                     font.family: Theme.typography.fontFamily
@@ -393,14 +406,34 @@ AppCard {
             }
 
             // Sekme 2: Çizim Tuvali
-            DrawingCanvas {
-                id: drawingCanvas
+            Loader {
+                id: drawingCanvasLoader
+                objectName: "drawingCanvasLoader"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: root.currentTab === 2
-                onDrawingModified: root.scheduleAutoSave()
+                active: root._drawingOpened
+                source: "DrawingCanvas.qml"
+                onLoaded: item.loadDrawingJson(root._pendingDrawingJson)
+            }
+
+            Connections {
+                target: drawingCanvasLoader.item
+                function onDrawingModified() {
+                    root._pendingDrawingJson = drawingCanvasLoader.item.getDrawingJson()
+                    root.scheduleAutoSave()
+                }
             }
         }
+    }
+
+    function getDrawingJson() {
+        return drawingCanvasLoader.item ? drawingCanvasLoader.item.getDrawingJson() : root._pendingDrawingJson
+    }
+
+    function loadDrawingJson(json) {
+        root._pendingDrawingJson = json
+        if (drawingCanvasLoader.item) drawingCanvasLoader.item.loadDrawingJson(json)
     }
 
     function insertFormatting(prefix, suffix) {
@@ -428,7 +461,7 @@ AppCard {
     function flushPendingAutoSave() {
         if (autoSaveTimer.running && memoViewModel && root.loadedMemoId > 0) {
             autoSaveTimer.stop()
-            memoViewModel.autoSaveMemo(root.loadedMemoId, titleInput.text, bodyInput.text, drawingCanvas.getDrawingJson())
+            memoViewModel.autoSaveMemo(root.loadedMemoId, titleInput.text, bodyInput.text, root.getDrawingJson())
         }
     }
 
@@ -445,28 +478,26 @@ AppCard {
             root.loadedMemoId = root.memo.id
             titleInput.text = root.memo.title || ""
             bodyInput.text = root.memo.body || ""
-            drawingCanvas.loadDrawingJson(root.memo.drawingData || "")
+            root.loadDrawingJson(root.memo.drawingData || "")
         } else {
             autoSaveTimer.stop()
             root.loadedMemoId = 0
             titleInput.text = ""
             bodyInput.text = ""
-            drawingCanvas.loadDrawingJson("")
+            root.loadDrawingJson("")
         }
         root._isLoadingMemo = false
     }
 
     function autoSaveCurrentMemo() {
         if (!root._isLoadingMemo && memoViewModel && root.hasMemo && root.loadedMemoId > 0) {
-            var drawingJson = drawingCanvas.getDrawingJson()
-            memoViewModel.autoSaveMemo(root.loadedMemoId, titleInput.text, bodyInput.text, drawingJson)
+            memoViewModel.autoSaveMemo(root.loadedMemoId, titleInput.text, bodyInput.text, root.getDrawingJson())
         }
     }
 
     function saveCurrentMemo() {
         if (memoViewModel && root.hasMemo) {
-            var drawingJson = drawingCanvas.getDrawingJson()
-            memoViewModel.saveMemo(root.memo.id, titleInput.text, bodyInput.text, drawingJson)
+            memoViewModel.saveMemo(root.memo.id, titleInput.text, bodyInput.text, root.getDrawingJson())
         }
     }
 }

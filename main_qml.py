@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -188,7 +189,23 @@ def _load_engine(
     engine = QQmlApplicationEngine()
     # Motor eklenen sağlayıcıyı sahiplenip kapanışta siler; aynı nesne iki adla eklenince iki kez
     # silinip süreç çöküyordu. QML yalnızca "icons" adını kullanıyor.
-    engine.addImageProvider("icons", IconImageProvider(container.icons))
+    icon_provider = IconImageProvider(container.icons)
+    engine.addImageProvider("icons", icon_provider)
+    provider_ref = weakref.ref(icon_provider)
+
+    def _clear_icon_cache(_theme: str) -> None:
+        provider = provider_ref()
+        if provider is not None:
+            provider.clear_cache()
+
+    def _disconnect_icon_cache(*_args: object) -> None:
+        try:
+            container.theme.theme_changed.disconnect(_clear_icon_cache)
+        except RuntimeError:
+            pass
+
+    container.theme.theme_changed.connect(_clear_icon_cache)
+    engine.destroyed.connect(_disconnect_icon_cache)
     for name, bridge in bridges.items():
         engine.rootContext().setContextProperty(name, bridge)
 

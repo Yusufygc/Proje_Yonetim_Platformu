@@ -69,18 +69,18 @@ class ProjectSubitemsViewModel(QObject):
         self._decision_controller.decisions_loaded.connect(self._on_decisions_loaded)
         self._note_controller.notes_loaded.connect(self._on_notes_loaded)
         self._resource_controller.resources_loaded.connect(self._on_resources_loaded)
-        for signal in (
-            self._decision_controller.decision_created,
-            self._decision_controller.decision_updated,
-            self._decision_controller.decision_deleted,
-            self._note_controller.note_created,
-            self._note_controller.note_updated,
-            self._note_controller.note_deleted,
-            self._resource_controller.resource_created,
-            self._resource_controller.resource_updated,
-            self._resource_controller.resource_deleted,
+        self._connect_record_changes()
+
+    def _connect_record_changes(self) -> None:
+        """Değişen kayıt türü yalnızca kendi listesini yeniler."""
+        dc, nc, rc = self._decision_controller, self._note_controller, self._resource_controller
+        for signals, loader in (
+            ((dc.decision_created, dc.decision_updated, dc.decision_deleted), self._load_decisions),
+            ((nc.note_created, nc.note_updated, nc.note_deleted), self._load_notes),
+            ((rc.resource_created, rc.resource_updated, rc.resource_deleted), self._load_resources),
         ):
-            signal.connect(lambda _item: self._reload_all())
+            for signal in signals:
+                signal.connect(lambda _item, load=loader: load())
 
     # ── Yükleme ─────────────────────────────────────────────────────────────
 
@@ -91,19 +91,33 @@ class ProjectSubitemsViewModel(QObject):
         self._project_id = new_id
         self._reload_all()
 
-    def _on_task_event(self, **_kw: Any) -> None:
-        self._load_activity()
+    def _on_task_event(self, project_id: int | None = None, **_kw: Any) -> None:
+        if project_id in (None, self._project_id):
+            self._load_activity()
 
     def _reload_all(self) -> None:
         self._load_activity()
         self._load_outputs()
+        self._load_decisions()
+        self._load_notes()
+        self._load_resources()
+
+    def _load_decisions(self) -> None:
         if self._project_id == 0:
             self._on_decisions_loaded([])
-            self._on_notes_loaded([])
-            self._on_resources_loaded([])
             return
         self._decision_controller.load_project_decisions(self._project_id)
+
+    def _load_notes(self) -> None:
+        if self._project_id == 0:
+            self._on_notes_loaded([])
+            return
         self._note_controller.load_project_notes(self._project_id)
+
+    def _load_resources(self) -> None:
+        if self._project_id == 0:
+            self._on_resources_loaded([])
+            return
         self._resource_controller.load_project_resources(self._project_id)
 
     def _load_activity(self) -> None:

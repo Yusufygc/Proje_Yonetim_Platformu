@@ -41,6 +41,7 @@ class ArchiveViewModel(QObject):
 
         self._archived_projects: list[dict[str, Any]] = []
         self._is_loading: bool = False
+        self._dirty: bool = False
 
         self._connect_signals()
         self.loadArchivedProjects()
@@ -50,17 +51,22 @@ class ArchiveViewModel(QObject):
         self._controller.project_archived.connect(self._on_project_changed)
         self._controller.project_restored.connect(self._on_project_changed)
         self._controller.project_deleted.connect(self._on_project_changed)
+        # Ad/açıklama değişikliği listeyi yalnızca sayfa açıldığında yeniletir.
+        self._controller.project_updated.connect(self._mark_dirty)
         self._controller.error_occurred.connect(self._on_error)
-        if self._event_bus:
-            for evt in ("project.archived", "project.restored", "project.deleted"):
-                self._event_bus.subscribe(evt, self._on_bus_project_changed)
 
-    def _on_bus_project_changed(self, **kwargs: Any) -> None:
-        self.loadArchivedProjects()
+    def _mark_dirty(self, _project: object) -> None:
+        self._dirty = True
+
+    @Slot()
+    def refreshIfDirty(self) -> None:
+        if self._dirty:
+            self.loadArchivedProjects()
 
     @Slot()
     def loadArchivedProjects(self) -> None:
         self._is_loading = True
+        self._dirty = False
         self._controller.load_archived_projects()
 
     @Slot(int)

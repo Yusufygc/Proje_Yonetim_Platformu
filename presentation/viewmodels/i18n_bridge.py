@@ -25,7 +25,8 @@ class I18nBridge(QObject):
     ) -> None:
         super().__init__(parent=parent)
         self._string_mgr = string_mgr
-        self._string_mgr.language_changed.connect(self.languageChanged.emit)
+        # Sinyalden sinyale bağlanır: köprü silinince bağlantı kendiliğinden kopar.
+        self._string_mgr.language_changed.connect(self.languageChanged)
 
     @Property(str, notify=languageChanged)
     def currentLanguage(self) -> str:

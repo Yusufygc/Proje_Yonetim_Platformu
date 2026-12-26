@@ -59,6 +59,10 @@ class DashboardViewModel(QObject):
         return int(self._stats.get("total_ideas", 0))
 
     @variant_list_property(notify=statsChanged)
+    def inProgressTasks(self) -> list[dict[str, Any]]:
+        return list(self._stats.get("in_progress_tasks", []))
+
+    @variant_list_property(notify=statsChanged)
     def highPriorityTasks(self) -> list[dict[str, Any]]:
         return list(self._stats.get("high_priority_tasks", []))
 

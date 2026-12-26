@@ -114,6 +114,7 @@ Rectangle {
 
                     AppTextInput {
                         id: titleInput
+                        objectName: "projectTitleInput"
                         label: i18nBridge.tr("field_project_title", "Proje Başlığı *")
                         placeholder: i18nBridge.tr("project_dialog_title_placeholder", "Projenizin adını yazın...")
                         Layout.fillWidth: true
@@ -277,7 +278,11 @@ Rectangle {
         }
     }
 
-    onVisibleChanged: {
+    // Diyalog açıkken tembel oluşturulduğunda onVisibleChanged tetiklenmez.
+    Component.onCompleted: loadForm()
+    onVisibleChanged: loadForm()
+
+    function loadForm() {
         if (visible && projectViewModel) {
             if (projectViewModel.dialogMode === "edit" && projectViewModel.selectedProject) {
                 var p = projectViewModel.selectedProject;

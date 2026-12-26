@@ -317,7 +317,7 @@ ScrollView {
             // Kısayollar Kartı
             AppCard {
                 width: (parent.width - 16) / 2
-                height: 170
+                height: 204
 
                 Column {
                     anchors.fill: parent
@@ -334,6 +334,7 @@ ScrollView {
                         model: [
                             { key: "Ctrl + F  /  Ctrl + K", desc: i18nBridge.tr("info_sc_search", "Küresel arama kutusunu açar") },
                             { key: "Ctrl + N", desc: i18nBridge.tr("info_sc_new", "Yeni proje oluşturur") },
+                            { key: "Space", desc: i18nBridge.tr("info_sc_task_space", "Görev ağacında seçili görevi tamamlar / yeniden açar") },
                             { key: "ESC", desc: i18nBridge.tr("info_sc_esc", "Açık pencereleri ve aramayı kapatır") }
                         ]
 
@@ -372,7 +373,7 @@ ScrollView {
             // Önemli İpuçları Kartı
             AppCard {
                 width: (parent.width - 16) / 2
-                height: 170
+                height: 204
 
                 Column {
                     anchors.fill: parent

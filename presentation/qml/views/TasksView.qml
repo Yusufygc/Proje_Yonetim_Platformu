@@ -18,6 +18,14 @@ Item {
         }
     }
 
+    Shortcut {
+        sequence: "Space"
+        enabled: tasksViewRoot.visible && taskViewModel && taskViewModel.selectedTaskId > 0
+                 && !quickAddInput.hasTextFocus && !taskToolbar.hasSearchFocus
+                 && !taskDialog.visible && !navBridge.searchModalOpen
+        onActivated: taskViewModel.toggleTaskStatus(taskViewModel.selectedTaskId)
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacing.xl
@@ -25,6 +33,7 @@ Item {
 
         // Üst Araç Çubuğu
         TaskToolbar {
+            id: taskToolbar
             Layout.fillWidth: true
         }
 

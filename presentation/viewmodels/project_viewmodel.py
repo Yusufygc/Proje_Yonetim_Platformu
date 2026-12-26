@@ -116,9 +116,8 @@ class ProjectViewModel(QObject):
 
     def _connect_signals(self) -> None:
         self._controller.projects_loaded.connect(self._on_projects_loaded)
-        self._controller.project_created.connect(lambda _p: self.loadProjects())
+        # Oluşturma/silme/arşivleme listeyi EventBus üzerinden yeniler; güncelleme yalnızca sinyalle gelir.
         self._controller.project_updated.connect(self._on_project_updated)
-        self._controller.project_deleted.connect(lambda _id: self.loadProjects())
         # project_controller hatalarını ArchiveViewModel zaten toast'a çeviriyor; çift bildirim olmasın.
         forward_errors_to_toast(self._event_bus, self._stage_controller)
         self._stage_controller.stages_loaded.connect(self._on_stages_loaded)
@@ -260,10 +259,11 @@ class ProjectViewModel(QObject):
         self._refresh_selected_project()
         self.loadProjects()
 
-    def _on_task_event(self, **_kw: Any) -> None:
-        if self._selected_project_id != 0:
+    def _on_task_event(self, project_id: int | None = None, **_kw: Any) -> None:
+        # Silme olayı proje kimliği taşımaz; o durumda seçili proje etkilenmiş sayılır.
+        if self._selected_project_id != 0 and project_id in (None, self._selected_project_id):
             self._request_tasks()
-            self._refresh_selected_project()
+        # Seçili projenin ayrıntıları da liste yüklenince yenilenir.
         self.loadProjects()
 
     def _request_tasks(self) -> None:
@@ -333,7 +333,6 @@ class ProjectViewModel(QObject):
         message = "Proje güncellendi" if is_edit else "Proje oluşturuldu"  # l10n: data
         self._event_bus.publish("toast.show", message=message, type_="success")
         self.closeDialog()
-        self.loadProjects()
 
     @staticmethod
     def _form_fields(data: dict[str, Any]) -> dict[str, Any]:
@@ -357,7 +356,6 @@ class ProjectViewModel(QObject):
             self._selected_project_id = 0
             self._refresh_selected_project()
         self._event_bus.publish("toast.show", message="Proje silindi", type_="info")  # l10n: data
-        self.loadProjects()
 
     @Slot(int)
     def archiveProject(self, project_id: int) -> None:
@@ -366,13 +364,10 @@ class ProjectViewModel(QObject):
         if self._selected_project_id == project_id:
             self._selected_project_id = 0
             self._clear_selected_details()
-        self.loadProjects()
 
     @Slot(int)
     def restoreProject(self, project_id: int) -> None:
-        if not self._controller.restore_archived_project(project_id):
-            return
-        self.loadProjects()
+        self._controller.restore_archived_project(project_id)
 
     def _on_project_updated(self, proj: Project) -> None:
         self.loadProjects()

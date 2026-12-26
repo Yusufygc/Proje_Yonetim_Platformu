@@ -123,3 +123,6 @@ Desktop.ini
 # İndirme: https://alphacephei.com/vosk/models → vosk-model-small-tr-0.3
 # resources/models/ altına çıkarın.
 resources/models/
+
+# --- TANITIM VİDEOSU (REMOTION PROJESİ VE MEDYA KLİPLERİ) ---
+video-trailer/

@@ -52,6 +52,7 @@ def run_migrations(engine: Engine) -> None:
         ("005_add_performance_indexes", _add_performance_indexes),
         ("006_add_list_sort_order", _add_list_sort_order),
         ("007_add_memo_sort_order", _add_memo_sort_order),
+        ("008_add_task_analytics_indexes", _add_task_analytics_indexes),
     ]
     for migration_id, migration in migrations:
         if _is_applied(engine, migration_id):
@@ -175,6 +176,15 @@ def _add_memo_sort_order(engine: Engine) -> None:
     _backfill_list_sort_order(engine, "memos", "sort_order", order_column="updated_at")
 
 
+def _add_task_analytics_indexes(engine: Engine) -> None:
+    """Alembic `0008` ile aynı sonucu verir; bu yol head olarak damgalandığı için burada da gerekir."""
+    _create_index(engine, "ix_tasks_parent_task_id", "tasks", "parent_task_id")
+    _create_index(engine, "ix_tasks_status_completed_at", "tasks", "status", "completed_at")
+    _create_index(engine, "ix_tasks_created_at", "tasks", "created_at")
+    with engine.begin() as conn:
+        conn.execute(text("DROP INDEX IF EXISTS idx_tasks_parent_task_id"))
+
+
 def _add_column(engine: Engine, table_name: str, column_name: str, column_sql: str) -> None:
     if not inspect(engine).has_table(table_name):
         return
@@ -187,17 +197,17 @@ def _add_column(engine: Engine, table_name: str, column_name: str, column_sql: s
         conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_sql}"))
 
 
-def _create_index(engine: Engine, index_name: str, table_name: str, column_name: str) -> None:
+def _create_index(engine: Engine, index_name: str, table_name: str, *column_names: str) -> None:
     if not inspect(engine).has_table(table_name):
         return
     columns = {col["name"] for col in inspect(engine).get_columns(table_name)}
-    if column_name not in columns:
+    if not set(column_names) <= columns:
         return
     index_name = _safe_identifier(index_name)
     table_name = _safe_identifier(table_name)
-    column_name = _safe_identifier(column_name)
+    column_list = ", ".join(_safe_identifier(name) for name in column_names)
     with engine.begin() as conn:
-        conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index_name} ON {table_name}({column_name})"))
+        conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index_name} ON {table_name}({column_list})"))
 
 
 def _update_value(engine: Engine, table_name: str, column_name: str, old: str, new: str) -> None:

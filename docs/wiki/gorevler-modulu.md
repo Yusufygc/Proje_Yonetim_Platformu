@@ -47,8 +47,12 @@ Alt görevi olan görevin durumu alt görevlerinden türetilir (`TaskService.rec
 - **Kaydırma Konumunun Korunması (Scroll Preservation):** Görev durumu değiştirildiğinde veya silme/çoğaltma yapıldığında liste modeli resetlenirken `TasksView.qml` içerisindeki `savedScrollY` değişkeni mevcut kaydırma pozisyonunu saklar ve model yüklendiğinde otomatik olarak eski konuma geri döndürür.
 - **Son Seçili Proje Kalıcılığı ve Proje Sekmesinden WBS Geçişi:** `TaskViewModel` seçili projeyi `PreferenceManager` (`ui/last_task_project_id`) üzerinden saklar ve Görevler sayfasına her dönüşte (ve uygulama yeniden açıldığında) en son kalınan projeyi yükler. Projeler sayfasındaki Görevler sekmesinden (`ProjectTasksTab.qml`) "WBS Sayfasında Aç" butonuna basıldığında doğrudan o projenin WBS ağacı açılır.
 
-## Hızlı görev ekleme
-Görev listesinin altındaki satır (`TasksView.qml`): tek satırlık alan + mikrofon (`showVoiceInput`) + "Hızlı Ekle" düğmesi. Enter veya düğme `TaskViewModel.quickAddTask(title)` çağırır; bir görev seçiliyse yeni görev onun altına (alt görev), seçili değilse proje köküne eklenir; boş metin yok sayılır, başarıda toast gösterilir. Sesle dikte metni alana yazar, görevi kullanıcı onaylayarak ekler ([[sesli-komut]]).
+## Hızlı görev ekleme ve kısayollar
+- Görev listesinin altındaki satır (`TasksView.qml`): tek satırlık alan + mikrofon (`showVoiceInput`) + "Hızlı Ekle" düğmesi. Enter veya düğme `TaskViewModel.quickAddTask(title)` çağırır; bir görev seçiliyse yeni görev onun altına (alt görev), seçili değilse proje köküne eklenir; boş metin yok sayılır, başarıda toast gösterilir. Sesle dikte metni alana yazar, görevi kullanıcı onaylayarak ekler ([[sesli-komut]]).
+- **`Space` kısayolu:** Metin alanı, arama veya diyalog açık değilken seçili görevi tamamlar / yeniden açar.
+- **Geri Al (Undo) toast'u:** Durum değiştirme ve silme (alt görevler ve checklist maddeleri dahil) işlemlerinden sonra 5 saniyelik "Geri Al" düğmesi çıkar (`presentation/viewmodels/task_undo.py`).
+- **Durum filtresi senkronizasyonu:** `TaskListModel.statusFilter` özelliği `TaskToolbar.qml` ile iki yönlü senkronizedir; Analitik sayfasındaki durum satırlarından filtreyle gelindiğinde toolbar aynı durumu gösterir.
+- **`Ctrl+K` hızlı yakalama:** Komut paletinde `↑/↓` ok tuşlarıyla gezinilir; "Hızlı Görev Ekle" / "Hızlı Fikir Ekle" ile sesli giriş destekli olarak mevcut ekrandan ayrılmadan kayıt oluşturulur. Görev arama sonuçları seçildiğinde ilgili proje ve görev doğrudan odaklanır (`TASK_FOCUS_REQUESTED`).
 
 ## Import
 `from presentation.viewmodels.task_viewmodel import TaskViewModel` (QML ViewModel).

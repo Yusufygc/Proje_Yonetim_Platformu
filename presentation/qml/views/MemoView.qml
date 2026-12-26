@@ -191,7 +191,7 @@ Item {
 
         Shortcut {
             sequence: "Escape"
-            enabled: memoViewRoot.deleteConfirmVisible
+            enabled: memoViewRoot.visible && memoViewRoot.deleteConfirmVisible
             onActivated: memoViewRoot.deleteConfirmVisible = false
         }
 

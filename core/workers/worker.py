@@ -2,11 +2,13 @@
 Asenkron işlemler için Worker altyapısı.
 Main Thread'i (UI Thread) kilitlememek için ağır işlemler burada çalıştırılır.
 """
+import functools
 import inspect
 import logging
+import threading
 from typing import Any, Callable
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,30 @@ class WorkerSignals(QObject):
     error = Signal(str)
     result = Signal(object)
     progress = Signal(int)
+    # `finished`'dan sonra yayılır: temizlik, çağıranın tüm slotları teslim edildikten sonra çalışır.
+    released = Signal()
+
+
+def _release_worker(worker: "Worker") -> None:
+    """Biten worker'ın referanslarını bırakır.
+
+    Sinyal bağlantıları Worker'ı C++ tarafında tutar; Python GC bu döngüyü göremediği için
+    bağlantılar elle koparılmazsa her worker bellekte kalır.
+    """
+    with Worker._active_lock:
+        Worker._active_workers.discard(worker)
+    worker.signals.released.disconnect()
+    # Nesne silinince çağıranın kurduğu kalan bağlantılar da düşer.
+    worker.signals.deleteLater()
+
+
+def _create_signals() -> WorkerSignals:
+    """Sinyal nesnesini, kuyruklu slotların mutlaka işleneceği ana thread'e bağlar."""
+    signals = WorkerSignals()
+    app = QCoreApplication.instance()
+    if app is not None and signals.thread() is not app.thread():
+        signals.moveToThread(app.thread())
+    return signals
 
 
 class Worker(QRunnable):
@@ -44,13 +70,14 @@ class Worker(QRunnable):
     """
 
     _active_workers: set["Worker"] = set()
+    _active_lock = threading.Lock()
 
     def __init__(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         super().__init__()
         self.fn = fn
         self.args = args
         self.kwargs = kwargs
-        self.signals = WorkerSignals()
+        self.signals = _create_signals()
         self.setAutoDelete(False)
 
     @Slot()
@@ -68,14 +95,15 @@ class Worker(QRunnable):
             self.signals.result.emit(result)
         finally:
             self.signals.finished.emit()
+            self.signals.released.emit()
 
     def start(self) -> None:
         """Worker'i başlat ve GC'ye karşı referansı koru."""
-        Worker._active_workers.add(self)
-        self.signals.finished.connect(self._cleanup)
-        QThreadPool.globalInstance().start(self)
-
-    @Slot()
-    def _cleanup(self) -> None:
-        """Tüm sinyaller işlendikten sonra referansı serbest bırak."""
-        Worker._active_workers.discard(self)
+        with Worker._active_lock:
+            Worker._active_workers.add(self)
+        self.signals.released.connect(
+            functools.partial(_release_worker, self), Qt.ConnectionType.QueuedConnection
+        )
+        # QRunnable nesnesini doğrudan vermek PySide'da kalıcı bir referans bırakıyor; çağrılabilir
+        # verildiğinde havuz, iş bitince referansı bırakır.
+        QThreadPool.globalInstance().start(self.run)

@@ -248,7 +248,7 @@ Item {
 
         Shortcut {
             sequence: "Escape"
-            enabled: ideasViewRoot.deleteConfirmVisible
+            enabled: ideasViewRoot.visible && ideasViewRoot.deleteConfirmVisible
             onActivated: ideasViewRoot.deleteConfirmVisible = false
         }
 

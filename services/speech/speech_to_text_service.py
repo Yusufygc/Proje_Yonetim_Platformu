@@ -5,6 +5,7 @@ Ağır işlem olduğu için ensure_loaded() ve transcribe() her zaman Worker iç
 """
 from __future__ import annotations
 
+import gc
 import logging
 import os
 import re
@@ -151,6 +152,15 @@ class SpeechToTextService:
     def is_loaded(self) -> bool:
         """Modelin belleğe yüklenmiş olup olmadığını döndürür."""
         return self._model is not None
+
+    def unload(self) -> None:
+        """Modeli bellekten bırakır; bir sonraki kullanımda yeniden yüklenir."""
+        with self._load_lock, self._transcribe_lock:
+            if self._model is None:
+                return
+            self._model = None
+        gc.collect()
+        logger.info("whisper.cpp model unloaded.")
 
     def ensure_loaded(
         self,

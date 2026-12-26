@@ -60,6 +60,12 @@ class TaskRepository(ProjectScopedRepository[Task]):
             )
             return int(sess.scalar(stmt) or 0)
 
+    def has_tasks(self, project_id: int) -> bool:
+        """Projede en az bir görev var mı; görevleri yüklemeden tek satırla yanıtlar."""
+        with self._db.session() as sess:
+            stmt = select(Task.id).where(Task.project_id == project_id).limit(1)
+            return sess.scalar(stmt) is not None
+
     # ── Checklist işlemleri ──────────────────────────────────────────────────
 
     def add_checklist_item(self, item: ChecklistItem) -> ChecklistItem:
@@ -112,7 +118,7 @@ class TaskRepository(ProjectScopedRepository[Task]):
             .where(Task.project_id == project_id)
             .where(Task.parent_task_id.is_not(None))
         )
-        ci_total, ci_done = TaskRepository._checklist_count_subqueries()
+        ci_total, ci_done = TaskRepository._checklist_count_subqueries(project_id)
         return (
             select(
                 func.count().label("total"),
@@ -126,19 +132,19 @@ class TaskRepository(ProjectScopedRepository[Task]):
         )
 
     @staticmethod
-    def _checklist_count_subqueries() -> tuple[Subquery, Subquery]:
-        """Görev başına toplam ve tamamlanan checklist maddesi sayılarını veren iki alt sorgu."""
-        total = (
-            select(ChecklistItem.task_id, func.count().label("total"))
-            .group_by(ChecklistItem.task_id)
-            .subquery("ci_total")
-        )
-        done = (
-            select(ChecklistItem.task_id, func.count().label("done"))
-            .where(ChecklistItem.is_done.is_(True))
-            .group_by(ChecklistItem.task_id)
-            .subquery("ci_done")
-        )
+    def _checklist_count_subqueries(project_id: int) -> tuple[Subquery, Subquery]:
+        """Projenin görevleri için toplam ve tamamlanan checklist sayılarını veren iki alt sorgu."""
+
+        def _counts(label: str) -> Select[Any]:
+            return (
+                select(ChecklistItem.task_id, func.count().label(label))
+                .join(Task, ChecklistItem.task_id == Task.id)
+                .where(Task.project_id == project_id)
+                .group_by(ChecklistItem.task_id)
+            )
+
+        total = _counts("total").subquery("ci_total")
+        done = _counts("done").where(ChecklistItem.is_done.is_(True)).subquery("ci_done")
         return total, done
 
     @staticmethod

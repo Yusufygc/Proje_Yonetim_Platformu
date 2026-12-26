@@ -25,8 +25,17 @@ Item {
         projectViewModel.model.setSearchQuery("");
     }
 
+    // Kart ve tablo görünümleri ilk seçildiklerinde oluşturulur.
+    property bool gridVisited: false
+    property bool tableVisited: false
+    onViewModeChanged: {
+        if (viewMode === "grid") gridVisited = true;
+        if (viewMode === "table") tableVisited = true;
+    }
+
     function requestDeleteProject(projectId, projectTitle) {
-        deleteConfirmModal.open(projectId, projectTitle);
+        deleteConfirmLoader.active = true;
+        deleteConfirmLoader.item.open(projectId, projectTitle);
     }
 
     ColumnLayout {
@@ -172,46 +181,72 @@ Item {
             }
 
             // Kartlar (Grid) Görünümü
-            ProjectsGridView {
+            Loader {
+                objectName: "gridViewLoader"
                 anchors.fill: parent
+                active: projectsViewRoot.gridVisited
                 visible: projectsViewRoot.viewMode === "grid"
-                hasActiveFilter: projectsViewRoot.hasActiveFilter
-                onOpenProjectRequested: function(_id) { projectsViewRoot.viewMode = "split"; }
-                onClearFiltersRequested: projectsViewRoot.clearAllFilters()
-                onCreateProjectRequested: projectViewModel.openCreateDialog()
+                sourceComponent: Component {
+                    ProjectsGridView {
+                        hasActiveFilter: projectsViewRoot.hasActiveFilter
+                        onOpenProjectRequested: function(_id) { projectsViewRoot.viewMode = "split"; }
+                        onClearFiltersRequested: projectsViewRoot.clearAllFilters()
+                        onCreateProjectRequested: projectViewModel.openCreateDialog()
+                    }
+                }
             }
 
             // Tablo (Liste) Görünümü
-            ProjectsTableView {
+            Loader {
+                objectName: "tableViewLoader"
                 anchors.fill: parent
+                active: projectsViewRoot.tableVisited
                 visible: projectsViewRoot.viewMode === "table"
-                hasActiveFilter: projectsViewRoot.hasActiveFilter
-                onOpenProjectRequested: function(_id) { projectsViewRoot.viewMode = "split"; }
-                onEditProjectRequested: function(id) {
-                    projectViewModel.selectProject(id);
-                    projectViewModel.openEditDialog(id);
+                sourceComponent: Component {
+                    ProjectsTableView {
+                        hasActiveFilter: projectsViewRoot.hasActiveFilter
+                        onOpenProjectRequested: function(_id) { projectsViewRoot.viewMode = "split"; }
+                        onEditProjectRequested: function(id) {
+                            projectViewModel.selectProject(id);
+                            projectViewModel.openEditDialog(id);
+                        }
+                        onClearFiltersRequested: projectsViewRoot.clearAllFilters()
+                        onCreateProjectRequested: projectViewModel.openCreateDialog()
+                    }
                 }
-                onClearFiltersRequested: projectsViewRoot.clearAllFilters()
-                onCreateProjectRequested: projectViewModel.openCreateDialog()
             }
         }
     }
 
     // Proje Ekle/Düzenle Diyaloğu
-    ProjectDialog {
-        id: projectDialog
+    Loader {
+        objectName: "projectDialogLoader"
         anchors.fill: parent
-        onDeleteRequested: function(id, title) {
-            projectsViewRoot.requestDeleteProject(id, title);
+        z: 9999
+        active: projectViewModel ? projectViewModel.isDialogOpen : false
+        sourceComponent: Component {
+            ProjectDialog {
+                onDeleteRequested: function(id, title) {
+                    projectsViewRoot.requestDeleteProject(id, title);
+                }
+            }
         }
     }
 
     // Kalıcı Silme Onay Modalı
-    ProjectDeleteConfirmModal {
-        id: deleteConfirmModal
-        onConfirmed: function(id) {
-            projectViewModel.deleteProject(id);
-            projectViewModel.closeDialog();
+    Loader {
+        id: deleteConfirmLoader
+        objectName: "deleteConfirmLoader"
+        anchors.fill: parent
+        z: 10000
+        active: false
+        sourceComponent: Component {
+            ProjectDeleteConfirmModal {
+                onConfirmed: function(id) {
+                    projectViewModel.deleteProject(id);
+                    projectViewModel.closeDialog();
+                }
+            }
         }
     }
 }

@@ -12,6 +12,10 @@ ScrollView {
 
     ScrollBar.vertical: AppScrollBar { }
 
+    // Sayfa gizliyken görev değişiklikleri sorgu çalıştırmaz; görünür olunca yenilenir.
+    Component.onCompleted: if (analyticsViewModel) analyticsViewModel.setActive(visible)
+    onVisibleChanged: if (analyticsViewModel) analyticsViewModel.setActive(visible)
+
     Column {
         width: parent.width
         padding: 24
@@ -43,7 +47,6 @@ ScrollView {
             width: parent.width - 48
             spacing: 12
 
-            // Dönem Butonları
             Row {
                 spacing: 6
 
@@ -81,6 +84,10 @@ ScrollView {
                 label: i18nBridge.tr("analytics_kpi_total_completed", "Tamamlanan")
                 value: analyticsViewModel.kpis.totalCompleted.toString()
                 description: i18nBridge.tr("analytics_kpi_total_completed_desc", "Dönemde biten")
+                deltaText: analyticsViewModel.kpis.hasCompletedDelta
+                    ? ((analyticsViewModel.kpis.completedDelta > 0 ? "+" : "") + analyticsViewModel.kpis.completedDelta)
+                    : ""
+                deltaColor: analyticsViewModel.kpis.completedDelta > 0 ? themeBridge.success : themeBridge.warning
             }
             KpiCard {
                 width: (parent.width - 48) / 5
@@ -101,6 +108,10 @@ ScrollView {
                 label: i18nBridge.tr("analytics_kpi_avg_days", "Ort. Süre")
                 value: analyticsViewModel.kpis.avgCompletionDays.toFixed(1) + " " + i18nBridge.tr("analytics_unit_days", "gün")
                 description: i18nBridge.tr("analytics_kpi_avg_days_desc", "Oluşturmadan bitene")
+                deltaText: analyticsViewModel.kpis.hasAvgDaysDelta
+                    ? ((analyticsViewModel.kpis.avgDaysDelta > 0 ? "+" : "") + analyticsViewModel.kpis.avgDaysDelta.toFixed(1) + " " + i18nBridge.tr("analytics_unit_days", "gün"))
+                    : ""
+                deltaColor: analyticsViewModel.kpis.avgDaysDelta < 0 ? themeBridge.success : themeBridge.warning
             }
             KpiCard {
                 width: (parent.width - 48) / 5
@@ -112,15 +123,12 @@ ScrollView {
             }
         }
 
-        TimeSeriesChart {
+        // ── Birleşik Trend Grafiği (Akış / Tamamlanan) ──────────────────────
+        TrendChart {
             width: parent.width - 48
         }
 
-        FlowChart {
-            width: parent.width - 48
-        }
-
-        // ── Aktivite ısı haritası ve durum halkası ────────────────────────────
+        // ── Aktivite ısı haritası ve durum halkası ──────────────────────────
         Row {
             width: parent.width - 48
             spacing: 16
@@ -134,161 +142,17 @@ ScrollView {
             }
         }
 
-        // ── Alt Grafikler: Öncelik ve Proje Dağılımı ─────────────────────────
+        // ── Alt Grafikler: Öncelik ve Proje Dağılımı ────────────────────────
         Row {
             width: parent.width - 48
             spacing: 16
 
-            // Öncelik Dağılım Kartı
-            AppCard {
+            PriorityDistributionCard {
                 width: (parent.width - 16) / 2
-                height: 220
-
-                Column {
-                    anchors.fill: parent
-                    spacing: 12
-
-                    Text {
-                        text: i18nBridge.tr("analytics_panel_priority_title", "Öncelik Dağılımı")
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        color: themeBridge.textPrimary
-                    }
-
-                    Repeater {
-                        model: analyticsViewModel.priorityDistribution
-
-                        Column {
-                            width: parent.width
-                            spacing: 4
-
-                            Row {
-                                width: parent.width
-                                spacing: 8
-
-                                Rectangle {
-                                    width: 10
-                                    height: 10
-                                    radius: 5
-                                    color: modelData.color
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                Text {
-                                    text: modelData.label
-                                    font.pixelSize: 12
-                                    font.weight: Font.Medium
-                                    color: themeBridge.textPrimary
-                                    width: parent.width - 120
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                Text {
-                                    text: modelData.value + " " + i18nBridge.tr("analytics_tasks_unit", "görev")
-                                    font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    color: themeBridge.textSecondary
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-                            }
-
-                            // Dağılım Barı
-                            Rectangle {
-                                width: parent.width
-                                height: 6
-                                radius: 3
-                                color: themeBridge.background
-
-                                Rectangle {
-                                    width: {
-                                        var total = analyticsViewModel.kpis.totalCompleted;
-                                        return total > 0 ? (parent.width * (modelData.value / total)) : 0;
-                                    }
-                                    height: parent.height
-                                    radius: 3
-                                    color: modelData.color
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
-            // Proje Dağılım Kartı
-            AppCard {
+            ProjectDistributionCard {
                 width: (parent.width - 16) / 2
-                height: 220
-
-                Column {
-                    anchors.fill: parent
-                    spacing: 12
-
-                    Text {
-                        text: i18nBridge.tr("analytics_panel_project_title", "Proje Dağılımı")
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        color: themeBridge.textPrimary
-                    }
-
-                    Text {
-                        text: i18nBridge.tr("analytics_no_project_dist", "Tamamlanan proje görevi bulunmuyor.")
-                        font.pixelSize: 12
-                        color: themeBridge.textMuted
-                        visible: analyticsViewModel.projectDistribution.length === 0
-                    }
-
-                    Repeater {
-                        model: analyticsViewModel.projectDistribution.slice(0, 4)
-
-                        Column {
-                            width: parent.width
-                            spacing: 4
-
-                            Row {
-                                width: parent.width
-                                spacing: 8
-
-                                Text {
-                                    text: modelData.title
-                                    font.pixelSize: 12
-                                    font.weight: Font.Medium
-                                    color: themeBridge.textPrimary
-                                    elide: Text.ElideRight
-                                    width: parent.width - 100
-                                }
-
-                                Text {
-                                    text: modelData.count + " " + i18nBridge.tr("analytics_tasks_unit", "görev")
-                                    font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    color: themeBridge.accentStart
-                                }
-                            }
-
-                            // Proje Barı
-                            Rectangle {
-                                width: parent.width
-                                height: 6
-                                radius: 3
-                                color: themeBridge.background
-
-                                Rectangle {
-                                    width: {
-                                        var maxP = 1;
-                                        var pDist = analyticsViewModel.projectDistribution;
-                                        for (var j = 0; j < pDist.length; j++) {
-                                            if (pDist[j].count > maxP) maxP = pDist[j].count;
-                                        }
-                                        return parent.width * (modelData.count / maxP);
-                                    }
-                                    height: parent.height
-                                    radius: 3
-                                    color: themeBridge.accentStart
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

@@ -3,6 +3,7 @@ import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import "../components"
 import "../theme"
+import "dashboard"
 
 ScrollView {
     id: viewRoot
@@ -168,6 +169,11 @@ ScrollView {
                     onClicked: navBridge.navigateTo("memo")
                 }
             }
+        }
+
+        // ── Şu An Üzerinde Çalıştıklarım ─────────────────────────────────────
+        ActiveTasksCard {
+            width: parent.width - 48
         }
 
         // ── Öncelikli Görevler ve Son Fikirler ───────────────────────────────

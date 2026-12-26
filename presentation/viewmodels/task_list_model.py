@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import (
+    Property,
     QAbstractListModel,
     QByteArray,
     QModelIndex,
@@ -17,6 +18,13 @@ from PySide6.QtCore import (
 
 from core.text_normalization import normalize_search_text
 from domain.models.task import Task
+from presentation.viewmodels.task_tree import (
+    ChildrenMap,
+    TreeFacts,
+    build_children_map,
+    compute_tree_facts,
+    is_subtree_all_done,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +71,7 @@ class TaskListModel(QAbstractListModel):
     IsChecklistExpandedRole = Qt.ItemDataRole.UserRole + 19
 
     countChanged = Signal()
+    statusFilterChanged = Signal()
 
     def __init__(self, parent: Optional[Any] = None) -> None:
         super().__init__(parent=parent)
@@ -147,10 +156,8 @@ class TaskListModel(QAbstractListModel):
         node = next((t for t in self._raw_tasks if t.id == task_id), None)
         if not node:
             return False
-        children_map: dict[Optional[int], list[Task]] = {}
-        for t in self._raw_tasks:
-            children_map.setdefault(t.parent_task_id, []).append(t)
-        if children_map.get(node.id) and self._is_subtree_all_done(node, children_map):
+        children_map = build_children_map(self._raw_tasks)
+        if children_map.get(node.id) and is_subtree_all_done(node, children_map):
             return False
         return True
 
@@ -168,9 +175,16 @@ class TaskListModel(QAbstractListModel):
         self._search_query = normalize_search_text(query.strip())
         self._rebuild_tree()
 
+    @Property(str, notify=statusFilterChanged)
+    def statusFilter(self) -> str:
+        return self._status_filter
+
     @Slot(str)
     def setStatusFilter(self, status: str) -> None:
+        if self._status_filter == status:
+            return
         self._status_filter = status
+        self.statusFilterChanged.emit()
         self._rebuild_tree()
 
     @Slot(str)
@@ -194,82 +208,38 @@ class TaskListModel(QAbstractListModel):
             return False
         return True
 
-    def _is_subtree_all_done(
-        self, node: Task, children_map: dict[Optional[int], list[Task]]
-    ) -> bool:
-        """Düğümün kendisi ve tüm alt görevlerinin 'DONE' olup olmadığını kontrol eder."""
-        if node.status != "DONE":
-            return False
-        children = children_map.get(node.id, [])
-        for child in children:
-            if not self._is_subtree_all_done(child, children_map):
-                return False
-        return True
-
     def _rebuild_tree(self) -> None:
         self.beginResetModel()
         self._flattened.clear()
-
-        # Ebeveyn haritası oluştur
-        children_map: dict[Optional[int], list[Task]] = {}
-        for t in self._raw_tasks:
-            pid = t.parent_task_id
-            children_map.setdefault(pid, []).append(t)
-
-        for clist in children_map.values():
-            clist.sort(key=lambda x: (x.order_index, x.id))
-
-        root_tasks = children_map.get(None, [])
-        for i, root in enumerate(root_tasks, 1):
-            self._traverse_node(root, level=0, code=str(i), children_map=children_map)
-
+        children_map = build_children_map(self._raw_tasks)
+        self._append_visible_rows(children_map, compute_tree_facts(children_map, self._matches_filters))
         self.endResetModel()
         self.countChanged.emit()
 
-    def _resolve_expanded(
-        self, node: Task, has_children: bool, children_map: dict[Optional[int], list[Task]]
-    ) -> bool:
+    def _resolve_expanded(self, node: Task, has_children: bool, facts: TreeFacts) -> bool:
         """Düğümün açık/kapalı durumunu kullanıcı tercihine, tamamlanma durumuna ve aramaya göre belirler."""
-        if node.id in self._expanded_overrides:
-            is_expanded = self._expanded_overrides[node.id]
-        else:
-            # Alt görevleri olup da kendisi dahil tüm alt görevler bittiyse varsayılan olarak kapalı kalsın
-            is_expanded = not (has_children and self._is_subtree_all_done(node, children_map))
-
         # Arama sorgusu varsa ve alt görevlerden biri eşleşiyorsa görünür olması için zorunlu aç
-        if self._search_query and has_children and self._any_child_matches(node, children_map):
+        if self._search_query and node.id in facts.with_matching_descendant:
             return True
-        return is_expanded
+        if node.id in self._expanded_overrides:
+            return self._expanded_overrides[node.id]
+        # Alt görevleri olup da kendisi dahil tüm alt görevler bittiyse varsayılan olarak kapalı kalsın
+        return not (has_children and node.id in facts.all_done)
 
-    def _traverse_node(
-        self,
-        node: Task,
-        level: int,
-        code: str,
-        children_map: dict[Optional[int], list[Task]],
-    ) -> None:
-        children = children_map.get(node.id, [])
-        has_children = len(children) > 0
-        is_expanded = self._resolve_expanded(node, has_children, children_map)
-
-        # Filtreye uyuyorsa veya alt görevlerinden biri filtreye uyuyorsa ekle
-        if self._matches_filters(node) or self._any_child_matches(node, children_map):
-            self._flattened.append(
-                TaskItemData(node, level, code, has_children, is_expanded)
-            )
-
-        if has_children and is_expanded:
-            for idx, child in enumerate(children, 1):
-                child_code = f"{code}.{idx}"
-                self._traverse_node(child, level + 1, child_code, children_map)
-
-    def _any_child_matches(
-        self, node: Task, children_map: dict[Optional[int], list[Task]]
-    ) -> bool:
-        for c in children_map.get(node.id, []):
-            if self._matches_filters(c) or self._any_child_matches(c, children_map):
-                return True
-        return False
+    def _append_visible_rows(self, children_map: ChildrenMap, facts: TreeFacts) -> None:
+        """Ağacı özyinelemesiz (DFS) gezip filtreye uyan, açık dallardaki satırları ekler."""
+        roots = children_map.get(None, [])
+        stack = [(node, 0, str(i)) for i, node in enumerate(roots, 1)][::-1]
+        while stack:
+            node, level, code = stack.pop()
+            children = children_map.get(node.id, [])
+            is_expanded = self._resolve_expanded(node, bool(children), facts)
+            # Filtreye uyuyorsa veya alt görevlerinden biri filtreye uyuyorsa ekle
+            if node.id in facts.matching or node.id in facts.with_matching_descendant:
+                self._flattened.append(TaskItemData(node, level, code, bool(children), is_expanded))
+            if children and is_expanded:
+                rows = [(child, level + 1, f"{code}.{i}") for i, child in enumerate(children, 1)]
+                stack.extend(reversed(rows))
 
 
 def _checklist_payload(task: Task) -> list[dict[str, Any]]:

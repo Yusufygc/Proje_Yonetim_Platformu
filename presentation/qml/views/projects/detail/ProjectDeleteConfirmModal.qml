@@ -33,7 +33,7 @@ Rectangle {
 
     Shortcut {
         sequence: "Escape"
-        enabled: modalRoot.isOpen
+        enabled: modalRoot.visible && modalRoot.isOpen
         onActivated: modalRoot.close()
     }
 

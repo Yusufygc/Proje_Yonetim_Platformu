@@ -35,7 +35,6 @@ class IdeaViewModel(QObject):
 
         self._ideas_cache: list[Idea] = []
         self._connect_signals()
-        self._subscribe_events()
         self.loadIdeas()
 
     def _connect_signals(self) -> None:
@@ -45,12 +44,6 @@ class IdeaViewModel(QObject):
         self._controller.idea_updated.connect(self._on_idea_modified)
         self._controller.idea_deleted.connect(self._on_idea_deleted)
         self._controller.idea_converted.connect(self._on_idea_converted)
-
-    def _subscribe_events(self) -> None:
-        self._event_bus.subscribe("idea.created", self._on_bus_idea_changed)
-        self._event_bus.subscribe("idea.updated", self._on_bus_idea_changed)
-        self._event_bus.subscribe("idea.deleted", self._on_bus_idea_changed)
-        self._event_bus.subscribe("idea.converted", self._on_bus_idea_changed)
 
     # ── Properties ──────────────────────────────────────────────────────────
 
@@ -95,9 +88,6 @@ class IdeaViewModel(QObject):
         self.loadIdeas()
         self._event_bus.publish("toast.show", message="Fikir projeye dönüştürüldü", type_="success")  # l10n: data
 
-    def _on_bus_idea_changed(self, **kwargs: Any) -> None:
-        self.loadIdeas()
-
     # ── Public Slots ────────────────────────────────────────────────────────
 
     @Slot()
@@ -136,7 +126,6 @@ class IdeaViewModel(QObject):
     def deleteIdea(self, idea_id: int) -> None:
         self._controller.delete_idea(idea_id)
         self._event_bus.publish("toast.show", message="Fikir silindi", type_="info")  # l10n: data
-        self.loadIdeas()
 
     @Slot(int)
     def convertToProject(self, idea_id: int) -> None:

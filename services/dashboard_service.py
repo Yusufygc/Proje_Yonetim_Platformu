@@ -40,9 +40,32 @@ class DashboardService:
                 "total_tasks": _count(sess, Task),
                 "open_tasks": _count(sess, Task, Task.status.not_in(_CLOSED_TASK_STATUSES)),
                 "active_projects": _count(sess, Project, Project.status == ProjectStatus.ACTIVE.value),
+                "in_progress_tasks": self._in_progress_tasks(sess),
                 "high_priority_tasks": self._high_priority_tasks(sess),
                 "recent_ideas": self._recent_ideas(sess),
             }
+
+    @staticmethod
+    def _in_progress_tasks(sess: Session) -> list[dict[str, Any]]:
+        statement = (
+            select(Task, Project.title)
+            .join(Project, Task.project_id == Project.id)
+            .where(Task.status == TaskStatus.IN_PROGRESS.value)
+            .where(Project.is_archived.is_(False))
+            .order_by(Task.updated_at.desc())
+            .limit(_LIST_LIMIT)
+        )
+        return [
+            {
+                "id": task.id,
+                "project_id": task.project_id,
+                "title": task.title,
+                "project_name": project_name,
+                "priority": task.priority,
+                "status": task.status,
+            }
+            for task, project_name in sess.execute(statement)
+        ]
 
     @staticmethod
     def _high_priority_tasks(sess: Session) -> list[dict[str, Any]]:

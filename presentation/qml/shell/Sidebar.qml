@@ -81,6 +81,8 @@ Rectangle {
         opacity: sidebarRoot.isCollapsed ? 0.32 : 0.40
         clip: true
         asynchronous: true
+        sourceSize.width: 480
+        sourceSize.height: 1080
         smooth: true
 
         Behavior on opacity { NumberAnimation { duration: 200 } }

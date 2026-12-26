@@ -21,6 +21,7 @@ _NAV_ENTRIES: tuple[tuple[str, str, str, str], ...] = (
     ("memo", "nav_memo", "Notlarım", "note-sticky"),  # l10n: data — nav anahtarının fallback'i
     ("analytics", "nav_analytics", "Analitik", "chart-bar"),
     ("archive", "nav_archive", "Arşiv", "archive"),  # l10n: data — nav anahtarının fallback'i
+    ("guide", "nav_guide", "Kullanma Kılavuzu", "book-open"),  # l10n: data — nav anahtarının fallback'i
     ("info", "nav_info", "Bilgilendirme", "circle-info"),
     ("settings", "nav_settings", "Ayarlar", "settings"),
 )

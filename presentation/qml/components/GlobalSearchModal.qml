@@ -10,27 +10,142 @@ Rectangle {
     visible: navBridge.searchModalOpen
     z: 9999
 
+    property int selectedIndex: 0
+    property string captureMode: "" // "" | "task" | "idea"
+    // Enter, bekleyen arama sonuçlanmadan basıldıysa sonuç gelince çalıştırılır.
+    property bool activateWhenReady: false
+
+    readonly property var quickCommands: [
+        { "key": "quick_task", "icon": "square-check", "label": i18nBridge.tr("search_cmd_quick_task", "Hızlı Görev Ekle"), "shortcut": "" },
+        { "key": "quick_idea", "icon": "lightbulb", "label": i18nBridge.tr("search_cmd_quick_idea", "Hızlı Fikir Ekle"), "shortcut": "" },
+        { "key": "new_project", "icon": "plus", "label": i18nBridge.tr("search_cmd_new_project", "Yeni Proje Oluştur"), "shortcut": "Ctrl+N" },
+        { "key": "projects", "icon": "folder", "label": i18nBridge.tr("nav_projects", "Projeler"), "shortcut": "" },
+        { "key": "tasks", "icon": "square-check", "label": i18nBridge.tr("nav_tasks", "Görevler"), "shortcut": "" },
+        { "key": "ideas", "icon": "lightbulb", "label": i18nBridge.tr("nav_ideas", "Fikirler"), "shortcut": "" },
+        { "key": "memo", "icon": "note-sticky", "label": i18nBridge.tr("nav_memo", "Notlarım"), "shortcut": "" },
+        { "key": "analytics", "icon": "chart-bar", "label": i18nBridge.tr("nav_analytics", "Analitik"), "shortcut": "" },
+        { "key": "toggle_theme", "icon": themeBridge.isDark ? "sun" : "moon", "label": i18nBridge.tr("search_cmd_toggle_theme", "Temayı Değiştir (Açık / Koyu)"), "shortcut": "" }
+    ]
+
+    function stopActiveVoice() {
+        if (voiceBridge && voiceBridge.isListening) {
+            voiceBridge.stopListening()
+        }
+    }
+
+    function closeModal() {
+        stopActiveVoice()
+        captureMode = ""
+        searchViewModel.clear()
+        navBridge.closeSearch()
+    }
+
+    function handleEscape() {
+        if (captureMode !== "") {
+            stopActiveVoice()
+            captureMode = ""
+            Qt.callLater(function() { searchInput.forceActiveFocus() })
+            return
+        }
+        closeModal()
+    }
+
+    function activeCount() {
+        return !searchInput.text ? quickCommands.length : searchViewModel.count
+    }
+
+    function moveSelection(delta) {
+        var n = activeCount()
+        if (n <= 0) return
+        selectedIndex = (selectedIndex + delta + n) % n
+    }
+
+    function runCommand(key) {
+        if (key === "quick_task") {
+            captureMode = "task"
+            quickCapture.reset()
+            quickCapture.focusInput()
+            return
+        }
+        if (key === "quick_idea") {
+            captureMode = "idea"
+            quickCapture.reset()
+            quickCapture.focusInput()
+            return
+        }
+        searchViewModel.clear()
+        navBridge.closeSearch()
+        if (key === "new_project") {
+            navBridge.createNewProject()
+        } else if (key === "toggle_theme") {
+            themeBridge.toggleTheme()
+        } else {
+            navBridge.navigateTo(key)
+        }
+    }
+
+    function scheduleSearch(text) {
+        activateWhenReady = false
+        if (text.trim().length < 2) {
+            searchDebounce.stop()
+            searchViewModel.clear()
+            return
+        }
+        searchDebounce.restart()
+    }
+
+    function activateSelected() {
+        if (searchDebounce.running) {
+            searchDebounce.stop()
+            activateWhenReady = true
+            searchViewModel.search(searchInput.text)
+            return
+        }
+        if (!searchInput.text) {
+            if (selectedIndex >= 0 && selectedIndex < quickCommands.length) {
+                runCommand(quickCommands[selectedIndex].key)
+            }
+            return
+        }
+        if (searchViewModel.count > 0) {
+            var idx = Math.max(0, Math.min(selectedIndex, searchViewModel.count - 1))
+            var item = searchViewModel.results[idx]
+            searchViewModel.selectItem(item.type, item.id)
+        }
+    }
+
+    Timer {
+        id: searchDebounce
+        interval: 200
+        repeat: false
+        onTriggered: searchViewModel.search(searchInput.text)
+    }
+
+    Connections {
+        target: searchViewModel
+        function onResultsChanged() {
+            searchModalRoot.selectedIndex = 0
+            if (!searchModalRoot.activateWhenReady || searchViewModel.isSearching) return
+            searchModalRoot.activateWhenReady = false
+            if (searchViewModel.count > 0) searchModalRoot.activateSelected()
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
-        onClicked: {
-            searchViewModel.clear();
-            navBridge.closeSearch();
-        }
+        onClicked: searchModalRoot.closeModal()
     }
 
     Shortcut {
         sequence: "Escape"
         enabled: searchModalRoot.visible
-        onActivated: {
-            searchViewModel.clear();
-            navBridge.closeSearch();
-        }
+        onActivated: searchModalRoot.handleEscape()
     }
 
     Rectangle {
         id: dialogCard
         width: Math.min(640, parent.width - 48)
-        height: 420
+        height: searchModalRoot.captureMode !== "" ? 290 : 490
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 80
@@ -41,13 +156,25 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
-            // Tıklamanın arkadaki karartma katmanına geçmesini engelle
         }
 
+        // Hızlı Görev / Fikir Yakalama Paneli
+        QuickCapturePanel {
+            id: quickCapture
+            anchors.fill: parent
+            anchors.margins: 16
+            visible: searchModalRoot.captureMode !== ""
+            mode: searchModalRoot.captureMode === "" ? "task" : searchModalRoot.captureMode
+            onBackRequested: searchModalRoot.handleEscape()
+            onSubmitted: searchModalRoot.closeModal()
+        }
+
+        // Arama & Hızlı Komut Paleti
         Column {
             anchors.fill: parent
             anchors.margins: 16
             spacing: 12
+            visible: searchModalRoot.captureMode === ""
 
             // Üst Arama Girdisi
             Rectangle {
@@ -88,19 +215,16 @@ Rectangle {
                             visible: !searchInput.text && !searchInput.activeFocus
                         }
 
-                        onTextChanged: searchViewModel.search(text)
-
-                        Keys.onEscapePressed: {
-                            searchViewModel.clear();
-                            navBridge.closeSearch();
+                        onTextChanged: {
+                            searchModalRoot.selectedIndex = 0
+                            searchModalRoot.scheduleSearch(text)
                         }
 
-                        Keys.onReturnPressed: {
-                            if (searchViewModel.count > 0) {
-                                var first = searchViewModel.results[0];
-                                searchViewModel.selectItem(first.type, first.id);
-                            }
-                        }
+                        Keys.onEscapePressed: searchModalRoot.handleEscape()
+                        Keys.onUpPressed: searchModalRoot.moveSelection(-1)
+                        Keys.onDownPressed: searchModalRoot.moveSelection(1)
+                        Keys.onReturnPressed: searchModalRoot.activateSelected()
+                        Keys.onEnterPressed: searchModalRoot.activateSelected()
                     }
 
                     Text {
@@ -113,136 +237,117 @@ Rectangle {
                 }
             }
 
-            // Ayraç
             Rectangle {
                 width: parent.width
                 height: 1
                 color: themeBridge.border
             }
 
-            // Arama İpucu / Sonuç Alanı
             Item {
                 width: parent.width
                 height: parent.height - 76
 
                 // 1. Yazı Yokken Hızlı Komutlar & Gezinme
-                Column {
-                    id: quickCmdCol
+                ScrollView {
+                    id: cmdScroll
                     anchors.fill: parent
-                    spacing: 6
+                    contentWidth: availableWidth
+                    clip: true
                     visible: !searchInput.text
-                    property int hoveredCmdIndex: -1
 
-                    onVisibleChanged: {
-                        if (!visible) hoveredCmdIndex = -1;
-                    }
+                    ScrollBar.vertical: AppScrollBar { }
 
-                    Text {
-                        text: i18nBridge.tr("search_quick_actions", "Hızlı Komutlar").toUpperCase()
-                        font.pixelSize: 10
-                        font.weight: Font.Bold
-                        color: themeBridge.textMuted
-                        leftPadding: 8
-                        bottomPadding: 2
-                    }
+                    Column {
+                        id: quickCmdCol
+                        width: cmdScroll.availableWidth - 6
+                        spacing: 4
 
-                    Repeater {
-                        model: [
-                            { "key": "new_project", "icon": "plus", "label": i18nBridge.tr("search_cmd_new_project", "Yeni Proje Oluştur"), "shortcut": "Ctrl+N" },
-                            { "key": "projects", "icon": "folder", "label": i18nBridge.tr("nav_projects", "Projeler"), "shortcut": "" },
-                            { "key": "tasks", "icon": "square-check", "label": i18nBridge.tr("nav_tasks", "Görevler"), "shortcut": "" },
-                            { "key": "ideas", "icon": "lightbulb", "label": i18nBridge.tr("nav_ideas", "Fikirler"), "shortcut": "" },
-                            { "key": "memo", "icon": "note-sticky", "label": i18nBridge.tr("nav_memo", "Notlarım"), "shortcut": "" },
-                            { "key": "analytics", "icon": "chart-bar", "label": i18nBridge.tr("nav_analytics", "Analitik"), "shortcut": "" },
-                            { "key": "toggle_theme", "icon": themeBridge.isDark ? "sun" : "moon", "label": i18nBridge.tr("search_cmd_toggle_theme", "Temayı Değiştir (Açık / Koyu)"), "shortcut": "" }
-                        ]
+                        Text {
+                            text: i18nBridge.tr("search_quick_actions", "Hızlı Komutlar").toUpperCase()
+                            font.pixelSize: 10
+                            font.weight: Font.Bold
+                            color: themeBridge.textMuted
+                            leftPadding: 8
+                            bottomPadding: 2
+                        }
 
-                        Rectangle {
-                            width: parent.width
-                            height: 40
-                            radius: 8
-                            readonly property bool isHovered: quickCmdCol.hoveredCmdIndex === index
-                            color: isHovered ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : "transparent"
+                        Repeater {
+                            model: searchModalRoot.quickCommands
 
-                            HoverHandler {
-                                onHoveredChanged: {
-                                    if (hovered) quickCmdCol.hoveredCmdIndex = index;
-                                    else if (quickCmdCol.hoveredCmdIndex === index) quickCmdCol.hoveredCmdIndex = -1;
-                                }
-                            }
+                            Rectangle {
+                                width: parent.width
+                                height: 38
+                                radius: 8
+                                readonly property bool isActive: searchModalRoot.selectedIndex === index
+                                color: isActive ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : "transparent"
 
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 10
-
-                                Rectangle {
-                                    width: 26
-                                    height: 26
-                                    radius: 6
-                                    color: Theme.accentAlpha(themeBridge.currentTheme, 0.12)
-                                    anchors.verticalCenter: parent.verticalCenter
-
-                                    AppIcon {
-                                        name: modelData.icon
-                                        size: 14
-                                        color: themeBridge.accentStart
-                                        anchors.centerIn: parent
+                                HoverHandler {
+                                    onHoveredChanged: {
+                                        if (hovered) searchModalRoot.selectedIndex = index
                                     }
                                 }
 
-                                Text {
-                                    text: modelData.label
-                                    font.pixelSize: 13
-                                    font.weight: Font.Medium
-                                    color: themeBridge.textPrimary
-                                    width: parent.width - 110
-                                    elide: Text.ElideRight
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
+                                    spacing: 10
 
-                                Item {
-                                    width: 60
-                                    height: parent.height
+                                    Rectangle {
+                                        width: 26
+                                        height: 26
+                                        radius: 6
+                                        color: Theme.accentAlpha(themeBridge.currentTheme, 0.12)
+                                        anchors.verticalCenter: parent.verticalCenter
+
+                                        AppIcon {
+                                            name: modelData.icon
+                                            size: 14
+                                            color: themeBridge.accentStart
+                                            anchors.centerIn: parent
+                                        }
+                                    }
 
                                     Text {
-                                        visible: modelData.shortcut !== ""
-                                        anchors.right: parent.right
+                                        text: modelData.label
+                                        font.pixelSize: 13
+                                        font.weight: Font.Medium
+                                        color: themeBridge.textPrimary
+                                        width: parent.width - 110
+                                        elide: Text.ElideRight
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.shortcut
-                                        font.pixelSize: 10
-                                        font.weight: Font.DemiBold
-                                        color: themeBridge.textMuted
                                     }
 
-                                    AppIcon {
-                                        visible: modelData.shortcut === "" && parent.parent.parent.isHovered
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        name: "corner-down-left"
-                                        size: 12
-                                        color: themeBridge.textMuted
+                                    Item {
+                                        width: 60
+                                        height: parent.height
+
+                                        Text {
+                                            visible: modelData.shortcut !== ""
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: modelData.shortcut
+                                            font.pixelSize: 10
+                                            font.weight: Font.DemiBold
+                                            color: themeBridge.textMuted
+                                        }
+
+                                        AppIcon {
+                                            visible: modelData.shortcut === "" && parent.parent.parent.isActive
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: "corner-down-left"
+                                            size: 12
+                                            color: themeBridge.textMuted
+                                        }
                                     }
                                 }
-                            }
 
-                            MouseArea {
-                                id: cmdMouse
-                                anchors.fill: parent
-                                hoverEnabled: false
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    var k = modelData.key;
-                                    searchViewModel.clear();
-                                    navBridge.closeSearch();
-                                    if (k === "new_project") {
-                                        navBridge.createNewProject();
-                                    } else if (k === "toggle_theme") {
-                                        themeBridge.toggleTheme();
-                                    } else {
-                                        navBridge.navigateTo(k);
-                                    }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: false
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: searchModalRoot.runCommand(modelData.key)
                                 }
                             }
                         }
@@ -253,7 +358,8 @@ Rectangle {
                 Column {
                     anchors.centerIn: parent
                     spacing: 8
-                    visible: searchInput.text.length >= 2 && searchViewModel.count === 0 && !searchViewModel.isSearching
+                    visible: searchInput.text.length >= 2 && searchViewModel.count === 0
+                             && !searchViewModel.isSearching && !searchDebounce.running
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -278,7 +384,6 @@ Rectangle {
                         id: searchResCol
                         width: searchScroll.availableWidth - 14
                         spacing: 6
-                        property int hoveredResultIndex: -1
 
                         Repeater {
                             model: searchViewModel.results
@@ -287,13 +392,12 @@ Rectangle {
                                 width: parent.width
                                 height: 54
                                 radius: 8
-                                readonly property bool isHovered: searchResCol.hoveredResultIndex === index
-                                color: isHovered ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : "transparent"
+                                readonly property bool isActive: searchModalRoot.selectedIndex === index
+                                color: isActive ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt) : "transparent"
 
                                 HoverHandler {
                                     onHoveredChanged: {
-                                        if (hovered) searchResCol.hoveredResultIndex = index;
-                                        else if (searchResCol.hoveredResultIndex === index) searchResCol.hoveredResultIndex = -1;
+                                        if (hovered) searchModalRoot.selectedIndex = index
                                     }
                                 }
 
@@ -303,7 +407,6 @@ Rectangle {
                                     anchors.rightMargin: 10
                                     spacing: 12
 
-                                    // Tür İkonu
                                     Rectangle {
                                         width: 32
                                         height: 32
@@ -319,7 +422,6 @@ Rectangle {
                                         }
                                     }
 
-                                    // Başlık ve Açıklama
                                     Column {
                                         width: parent.width - 120
                                         anchors.verticalCenter: parent.verticalCenter
@@ -357,12 +459,11 @@ Rectangle {
                                         size: 13
                                         color: themeBridge.textMuted
                                         anchors.verticalCenter: parent.verticalCenter
-                                        visible: parent.parent.isHovered
+                                        visible: parent.parent.isActive
                                     }
                                 }
 
                                 MouseArea {
-                                    id: resMouse
                                     anchors.fill: parent
                                     hoverEnabled: false
                                     cursorShape: Qt.PointingHandCursor
@@ -378,9 +479,16 @@ Rectangle {
 
     onVisibleChanged: {
         if (visible) {
-            searchInput.text = "";
-            searchViewModel.clear();
-            searchInput.forceActiveFocus();
+            captureMode = ""
+            selectedIndex = 0
+            searchInput.text = ""
+            searchViewModel.clear()
+            searchInput.forceActiveFocus()
+        } else {
+            searchDebounce.stop()
+            activateWhenReady = false
+            stopActiveVoice()
+            captureMode = ""
         }
     }
 }

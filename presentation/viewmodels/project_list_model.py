@@ -18,6 +18,7 @@ from PySide6.QtCore import (
 
 from core.text_normalization import normalize_search_text, turkish_lower
 from domain.models.project import Project
+from presentation.viewmodels.qt_properties import variant_map_property
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class ProjectListModel(QAbstractListModel):
     def sortBy(self) -> str:
         return self._sort_key
 
-    @Property("QVariantMap", notify=countChanged)
+    @variant_map_property(notify=countChanged)
     def statusCounts(self) -> dict[str, int]:
         counts: dict[str, int] = {"ALL": len(self._all_projects)}
         for key in _STATUS_KEYS:

@@ -68,147 +68,149 @@ Item {
         }
     }
 
-    ScrollView {
-        id: gridScroll
+    // Sanallaştırılmış ızgara: yalnızca görünen kartlar oluşturulur.
+    GridView {
+        id: gridView
+        objectName: "projectsGrid"
         anchors.fill: parent
-        contentWidth: availableWidth
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
         visible: projectViewModel && projectViewModel.model && projectViewModel.model.count > 0
+
+        readonly property int spacingVal: Theme.spacing.lg
+        readonly property int cardHeight: 176
+        readonly property int cols: Math.max(1, Math.min(3, Math.floor((width - 14 + spacingVal) / 310)))
+        property int hoveredProjectId: -1
+
+        // Her hücrenin sağ boşluğu kart aralığıdır; son sütundaki boşluk kaydırma çubuğuna kalır.
+        cellWidth: Math.max(1, Math.floor(width / cols))
+        cellHeight: cardHeight + spacingVal
+        model: projectViewModel ? projectViewModel.model : null
 
         ScrollBar.vertical: AppScrollBar { }
 
-        Grid {
-            id: gridLayout
-            readonly property int spacingVal: Theme.spacing.lg
-            readonly property int cols: Math.max(1, Math.min(3, Math.floor((gridScroll.availableWidth - 14 + spacingVal) / 310)))
-            readonly property real cardWidth: Math.floor((gridScroll.availableWidth - 14 - (cols - 1) * spacingVal) / cols)
+        onVisibleChanged: {
+            if (!visible) hoveredProjectId = -1;
+        }
 
-            width: gridScroll.availableWidth - 14
-            columns: cols
-            spacing: spacingVal
-            property int hoveredProjectId: -1
+        delegate: Item {
+            objectName: "projectCardCell"
+            width: gridView.cellWidth
+            height: gridView.cellHeight
 
-            onVisibleChanged: {
-                if (!visible) hoveredProjectId = -1;
-            }
+            AppCard {
+                id: gridCard
+                width: gridView.cellWidth - gridView.spacingVal
+                height: gridView.cardHeight
+                hoverable: false
+                padding: Theme.spacing.lg
 
-            Repeater {
-                model: projectViewModel ? projectViewModel.model : null
+                readonly property bool isSelected: Boolean(projectViewModel && projectViewModel.selectedProjectId === model.projectId)
+                readonly property bool isCardHovered: gridView.hoveredProjectId === model.projectId
 
-                AppCard {
-                    id: gridCard
-                    width: gridLayout.cardWidth
-                    height: 176
-                    hoverable: false
-                    padding: Theme.spacing.lg
+                color: isCardHovered
+                    ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt)
+                    : themeBridge.surface
+                border.width: isSelected ? 1.5 : 1
+                border.color: (isSelected || isCardHovered) ? themeBridge.accentStart : themeBridge.border
 
-                    readonly property bool isSelected: Boolean(projectViewModel && projectViewModel.selectedProjectId === model.projectId)
-                    readonly property bool isCardHovered: gridLayout.hoveredProjectId === model.projectId
-
-                    color: isCardHovered
-                        ? (themeBridge.isDark ? themeBridge.surfaceRaised : themeBridge.surfaceAlt)
-                        : themeBridge.surface
-                    border.width: isSelected ? 1.5 : 1
-                    border.color: (isSelected || isCardHovered) ? themeBridge.accentStart : themeBridge.border
-
-                    HoverHandler {
-                        onHoveredChanged: {
-                            if (hovered) {
-                                gridLayout.hoveredProjectId = model.projectId;
-                            } else if (gridLayout.hoveredProjectId === model.projectId) {
-                                gridLayout.hoveredProjectId = -1;
-                            }
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (hovered) {
+                            gridView.hoveredProjectId = model.projectId;
+                        } else if (gridView.hoveredProjectId === model.projectId) {
+                            gridView.hoveredProjectId = -1;
                         }
                     }
+                }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: false
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            projectViewModel.selectProject(model.projectId);
-                            root.openProjectRequested(model.projectId);
-                        }
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: false
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        projectViewModel.selectProject(model.projectId);
+                        root.openProjectRequested(model.projectId);
                     }
+                }
 
-                    ColumnLayout {
-                        anchors.fill: parent
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: Theme.spacing.sm
+
+                    // Başlık ve Öncelik
+                    RowLayout {
+                        Layout.fillWidth: true
                         spacing: Theme.spacing.sm
 
-                        // Başlık ve Öncelik
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.spacing.sm
-
-                            Text {
-                                text: model.title || ""
-                                font.pixelSize: Theme.typography.sizeH3
-                                font.weight: Theme.typography.weightSemiBold
-                                color: gridCard.isSelected ? themeBridge.accentStart : themeBridge.textPrimary
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                            }
-
-                            AppBadge {
-                                text: root._priorityLabel(model.priority)
-                                variant: root._priorityVariant(model.priority)
-                                size: "sm"
-                                Layout.alignment: Qt.AlignTop
-                            }
-                        }
-
-                        // Açıklama
                         Text {
-                            text: model.description || i18nBridge.tr("summary_empty_meta", "Henüz belirtilmedi")
-                            font.pixelSize: 12
-                            color: model.description ? themeBridge.textSecondary : themeBridge.textMuted
+                            text: model.title || ""
+                            font.pixelSize: Theme.typography.sizeH3
+                            font.weight: Theme.typography.weightSemiBold
+                            color: gridCard.isSelected ? themeBridge.accentStart : themeBridge.textPrimary
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
                         }
 
-                        Item { Layout.fillHeight: true }
+                        AppBadge {
+                            text: root._priorityLabel(model.priority)
+                            variant: root._priorityVariant(model.priority)
+                            size: "sm"
+                            Layout.alignment: Qt.AlignTop
+                        }
+                    }
 
-                        // Meta rozetleri
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.spacing.sm
+                    // Açıklama
+                    Text {
+                        text: model.description || i18nBridge.tr("summary_empty_meta", "Henüz belirtilmedi")
+                        font.pixelSize: 12
+                        color: model.description ? themeBridge.textSecondary : themeBridge.textMuted
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
 
-                            StatusIndicator {
-                                status: model.status || "PLANNED"
-                                Layout.alignment: Qt.AlignVCenter
-                            }
+                    Item { Layout.fillHeight: true }
 
-                            AppBadge {
-                                visible: (model.health || "") !== ""
-                                text: root._healthLabel(model.health)
-                                variant: root._healthVariant(model.health)
-                                showDot: true
-                                size: "sm"
-                                Layout.alignment: Qt.AlignVCenter
-                            }
+                    // Meta rozetleri
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing.sm
 
-                            Item { Layout.fillWidth: true }
-
-                            AppBadge {
-                                visible: (model.projectType || "") !== ""
-                                text: root._typeLabel(model.projectType)
-                                variant: "neutral"
-                                size: "sm"
-                                Layout.alignment: Qt.AlignVCenter
-                            }
+                        StatusIndicator {
+                            status: model.status || "PLANNED"
+                            Layout.alignment: Qt.AlignVCenter
                         }
 
-                        // İlerleme çubuğu
-                        AppProgressBar {
-                            Layout.fillWidth: true
-                            value: model.progress || 0
-                            showLabel: true
-                            barHeight: 5
+                        AppBadge {
+                            visible: (model.health || "") !== ""
+                            text: root._healthLabel(model.health)
+                            variant: root._healthVariant(model.health)
+                            showDot: true
+                            size: "sm"
+                            Layout.alignment: Qt.AlignVCenter
                         }
+
+                        Item { Layout.fillWidth: true }
+
+                        AppBadge {
+                            visible: (model.projectType || "") !== ""
+                            text: root._typeLabel(model.projectType)
+                            variant: "neutral"
+                            size: "sm"
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                    }
+
+                    // İlerleme çubuğu
+                    AppProgressBar {
+                        Layout.fillWidth: true
+                        value: model.progress || 0
+                        showLabel: true
+                        barHeight: 5
                     }
                 }
             }

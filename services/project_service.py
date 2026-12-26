@@ -225,8 +225,7 @@ class ProjectService:
             return self._repo.update(project)
         if self._task_repo is None:
             return project
-        tasks = self._task_repo.get_by_project(project_id)
-        if tasks:
+        if self._task_repo.has_tasks(project_id):
             project.progress_percent = self._task_repo.calculate_progress_percent(project_id)
         elif self._stage_service is not None:
             project.progress_percent = self._stage_service.get_completion_percent(project_id)

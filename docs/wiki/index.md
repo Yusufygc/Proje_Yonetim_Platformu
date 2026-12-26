@@ -17,6 +17,7 @@ detay için ilgili sayfaya inilir. Kronolojik kayıt: [[log]].
 - [[l10n-string-yonetimi]] — StringManager, `tr()` / `I18nBridge.tr()`, dil değişimi ve ratchet testi.
 - [[ikon-yonetimi]] — IconManager SVG renklendirme/cache mekanizması ve QML `IconImageProvider`.
 - [[analitik-sayfasi]] — Analitik ve Metrikler: KPI, zaman serisi, açılan/biten akışı, aktivite ısı haritası, durum halkası; veri kaynakları ve kararlar.
+- **Kullanma Kılavuzu (`guide` modülü)** — `presentation/qml/views/GuideView.qml` + `views/guide/` (`GuideContent.js`, `GuideScreenshotCard.qml`, `GuideLightbox.qml`); ekran görüntüleri `resources/images/guide/` altında tutulur ve `scripts/capture_guide_screenshots.py` ile izole örnek veriden yeniden üretilir.
 - [[gorevler-modulu]] — QML Görev Ağacı (WBS): filtreler, kopyalama/çoğaltma, akıllı daraltma, scroll koruma, sürükle-bırak taşıma, satır içi checklist ve üst görev durum kuralı.
 - [[notlar-modulu]] — Otomatik kaydedilen Markdown notlar, serbest çizim tuvali, geometrik şekiller ve resim ekleme.
 - [[sesli-komut]] — `whisper.cpp` (`pywhispercpp`) tabanlı çevrimdışı sesli dikte; `VoiceInputButton.qml` + `VoiceBridge` + `TranscriptionWorker` + `SpeechToTextService`.

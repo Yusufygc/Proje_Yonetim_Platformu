@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from domain.enums.priority import Priority
@@ -25,6 +25,11 @@ class Task(Base, TimestampMixin):
     """Bir projeye ait tek bir görevi temsil eder."""
 
     __tablename__ = "tasks"
+    # Analitik sorguları tamamlanma ve oluşturulma tarihine göre süzer.
+    __table_args__ = (
+        Index("ix_tasks_status_completed_at", "status", "completed_at"),
+        Index("ix_tasks_created_at", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(

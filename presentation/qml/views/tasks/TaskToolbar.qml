@@ -11,6 +11,8 @@ RowLayout {
     Layout.fillWidth: true
     spacing: Theme.spacing.md
 
+    readonly property bool hasSearchFocus: searchInput.hasTextFocus
+
     function syncSelectedProject() {
         if (taskViewModel && taskViewModel.selectedProjectId > 0) {
             if (projectSelector.selectedValue !== taskViewModel.selectedProjectId) {
@@ -64,17 +66,26 @@ RowLayout {
     AppComboBox {
         id: statusFilterCombo
         Layout.preferredWidth: 160
+        selectedValue: taskViewModel ? taskViewModel.taskModel.statusFilter : "ALL"
         model: [
             { "text": i18nBridge.tr("filter_all_status", "Tüm Durumlar"), "value": "ALL" },
             { "text": i18nBridge.tr("task_status_todo", "Yapılacak"), "value": "TODO" },
             { "text": i18nBridge.tr("task_status_in_progress", "Devam Ediyor"), "value": "IN_PROGRESS" },
             { "text": i18nBridge.tr("task_status_waiting", "Bekliyor"), "value": "WAITING" },
             { "text": i18nBridge.tr("task_status_blocked", "Engellendi"), "value": "BLOCKED" },
-            { "text": i18nBridge.tr("task_status_done", "Tamamlandı"), "value": "DONE" }
+            { "text": i18nBridge.tr("task_status_done", "Tamamlandı"), "value": "DONE" },
+            { "text": i18nBridge.tr("task_status_cancelled", "İptal Edildi"), "value": "CANCELLED" }
         ]
-        onSelectedValueChanged: {
-            if (taskViewModel && selectedValue) {
-                taskViewModel.setStatusFilter(selectedValue)
+        onValueSelected: function(val) {
+            if (taskViewModel && val) {
+                taskViewModel.setStatusFilter(val)
+            }
+        }
+
+        Connections {
+            target: taskViewModel ? taskViewModel.taskModel : null
+            function onStatusFilterChanged() {
+                statusFilterCombo.selectedValue = taskViewModel.taskModel.statusFilter
             }
         }
     }

@@ -63,6 +63,8 @@ class AnalyticsViewModel(QObject):
         self._connect_signals()
         self._project_ctrl.load_projects()
         self.refresh()
+        # Sayfa ilk açılana kadar görev olayları yalnızca "veri eskidi" diye işaretlenir.
+        self._analytics_ctrl.set_active(False)
 
     def _connect_signals(self) -> None:
         self._analytics_ctrl.analytics_loaded.connect(self._on_analytics_loaded)
@@ -74,6 +76,11 @@ class AnalyticsViewModel(QObject):
         self.dataChanged.emit()
         pid = None if self._project_id == 0 else self._project_id
         self._analytics_ctrl.load_analytics(self._period, pid)
+
+    @Slot(bool)
+    def setActive(self, active: bool) -> None:
+        """Analitik sayfasının görünürlüğünü bildirir."""
+        self._analytics_ctrl.set_active(active)
 
     @Slot(str)
     def setPeriod(self, period: str) -> None:
@@ -101,9 +108,17 @@ class AnalyticsViewModel(QObject):
         self._kpis = data.get("kpis", {})
         raw_ts = data.get("time_series", [])
         self._time_series = [{"label": str(t[0]), "value": int(t[1])} for t in raw_ts]
-        self._priority_dist = self._format_priority_dist(data.get("priority_distribution", {}))
+        self._priority_dist = self._format_priority_dist(
+            data.get("priority_distribution", {}),
+            data.get("open_priority_distribution", {}),
+        )
         raw_proj = data.get("project_distribution", [])
-        self._project_dist = [{"title": str(p[0]), "count": int(p[1])} for p in raw_proj]
+        self._project_dist = [
+            {"id": int(p[0]), "title": str(p[1]), "count": int(p[2])}
+            if len(p) >= 3
+            else {"id": 0, "title": str(p[0]), "count": int(p[1])}
+            for p in raw_proj
+        ]
         self._flow_series = [
             {"label": str(f[0]), "created": int(f[1]), "completed": int(f[2])} for f in data.get("flow_series", [])
         ]
@@ -118,15 +133,18 @@ class AnalyticsViewModel(QObject):
             for key, label_key, default, color in _STATUS_META
         ]
 
-    def _format_priority_dist(self, raw: dict[str, int]) -> list[dict[str, Any]]:
+    def _format_priority_dist(
+        self, raw: dict[str, int], open_raw: dict[str, int] | None = None
+    ) -> list[dict[str, Any]]:
+        open_map = open_raw or {}
         result = []
         for key in ["CRITICAL", "HIGH", "MEDIUM", "LOW"]:
-            val = int(raw.get(key, 0))
             meta = _PRIORITY_META.get(key, {"key": key, "default": key, "color": "#6B7280"})
             result.append({
                 "key": key,
                 "label": tr(meta["key"], meta["default"]),
-                "value": val,
+                "value": int(raw.get(key, 0)),
+                "openValue": int(open_map.get(key, 0)),
                 "color": meta["color"],
             })
         return result
@@ -160,6 +178,11 @@ class AnalyticsViewModel(QObject):
             "avgCompletionDays": float(k.get("avg_completion_days", 0.0)),
             "bestPeriodLabel": str(k.get("best_period_label", "—")),
             "bestPeriodCount": int(k.get("best_period_count", 0)),
+            "completedDelta": int(k.get("completed_delta", 0)),
+            "hasCompletedDelta": bool(k.get("has_completed_delta", False)),
+            "avgDaysDelta": float(k.get("avg_days_delta", 0.0)),
+            "hasAvgDaysDelta": bool(k.get("has_avg_days_delta", False)),
+            "openTotal": sum(int(item.get("openValue", 0)) for item in self._priority_dist),
         }
 
     @variant_list_property(notify=dataChanged)

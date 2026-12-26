@@ -30,6 +30,7 @@ class DashboardController(QObject):
                 "task.created",
                 "task.updated",
                 "task.completed",
+                "task.reopened",
                 "task.deleted",
                 "idea.created",
                 "idea.converted",

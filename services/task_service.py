@@ -11,12 +11,12 @@ from core.exceptions.task_exceptions import (
     TaskValidationError,
 )
 from domain.enums.task_status import TaskStatus
-from domain.enums.task_type import TaskType
 from domain.models.checklist_item import ChecklistItem
 from domain.models.task import Task
 from infrastructure.repositories.activity_log_repository import ActivityLogRepository
 from infrastructure.repositories.task_repository import TaskRepository
 from services.project_service import ProjectService
+from services.task_hierarchy import depth_map, node_score
 
 logger = logging.getLogger(__name__)
 
@@ -188,25 +188,34 @@ class TaskService:
 
         children = self._children_by_parent(tasks)
         by_id = {task.id: task for task in tasks}
+        changed = self._derive_parent_statuses(by_id, children)
+        if changed:
+            self._repo.update_many(changed)
+        self._recalculate_project(project_id)
+
+    def _derive_parent_statuses(
+        self, by_id: dict[int, Task], children: dict[int, list[Task]]
+    ) -> list[Task]:
+        """Üst görevlerin durumunu en derinden köke doğru türetir; değişenleri döndürür."""
+        depths = depth_map(by_id)
+        scores: dict[int, float] = {}
         changed: list[Task] = []
-        for task in sorted(tasks, key=lambda item: self._depth(item, by_id), reverse=True):
+        for task in sorted(by_id.values(), key=lambda item: depths[item.id], reverse=True):
             child_tasks = children.get(task.id, [])
+            scores[task.id] = node_score(task, child_tasks, scores)
             if not child_tasks or task.status in _MANUAL_PARENT_STATUSES:
                 continue
             old_status = task.status
             # Tüm alt görevler bitse bile üst görev DONE'a geçmez; devam ediyor görünür,
             # kapatmak kullanıcının işi.
-            if any(self._task_score(child, children) > 0 for child in child_tasks):
+            if any(scores.get(child.id, 0.0) > 0 for child in child_tasks):
                 task.status = TaskStatus.IN_PROGRESS.value
             else:
                 task.status = TaskStatus.TODO.value
             self._apply_status_side_effects(task, old_status)
             if task.status != old_status:
                 changed.append(task)
-
-        if changed:
-            self._repo.update_many(changed)
-        self._recalculate_project(project_id)
+        return changed
 
     def add_checklist_item(self, task_id: int, text: str, order_index: int = 0) -> ChecklistItem:
         self.get_task(task_id)
@@ -272,32 +281,6 @@ class TaskService:
             result.add(child.id)
             result.update(self._descendant_ids(child.id, children))
         return result
-
-    def _depth(self, task: Task, by_id: dict[int, Task]) -> int:
-        depth = 0
-        current = task
-        seen: set[int] = set()
-        while current.parent_task_id is not None and current.parent_task_id in by_id:
-            if current.id in seen:
-                break
-            seen.add(current.id)
-            depth += 1
-            current = by_id[current.parent_task_id]
-        return depth
-
-    def _task_score(self, task: Task, children: dict[int, list[Task]]) -> float:
-        child_tasks = children.get(task.id, [])
-        if child_tasks:
-            scores = [self._task_score(child, children) for child in child_tasks]
-            return sum(scores) / len(scores) if scores else 0.0
-        if task.task_type == TaskType.GROUP.value:
-            return 0.0
-        if task.status == TaskStatus.DONE.value:
-            return 1.0
-        if task.checklist_items:
-            done_items = len([item for item in task.checklist_items if item.is_done])
-            return done_items / len(task.checklist_items)
-        return 0.0
 
     def _log(
         self,

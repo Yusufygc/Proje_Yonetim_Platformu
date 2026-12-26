@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Optional
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from presentation.utils.i18n import tr
 
@@ -13,6 +13,8 @@ if TYPE_CHECKING:
     from core.workers.transcription_worker import TranscriptionWorker
 
 logger = logging.getLogger(__name__)
+
+_IDLE_UNLOAD_MS = 600_000  # 10 dakika kullanılmayan ses modeli bellekten bırakılır
 
 
 class VoiceBridge(QObject):
@@ -37,6 +39,15 @@ class VoiceBridge(QObject):
         self._partial_text: str = ""
         self._active_owner: str = ""
         self._download_toast_shown: bool = False
+        self._idle_timer = QTimer(self)
+        self._idle_timer.setSingleShot(True)
+        self._idle_timer.setInterval(_IDLE_UNLOAD_MS)
+        self._idle_timer.timeout.connect(self._unload_idle_model)
+
+    def _unload_idle_model(self) -> None:
+        # Ana iş parçacığında çalışır; bu sırada yeni bir dinleme araya giremez.
+        if self._worker is None:
+            self._container.speech_service.unload()
 
     @Property(bool, notify=listeningChanged)
     def isListening(self) -> bool:
@@ -78,6 +89,7 @@ class VoiceBridge(QObject):
         """Arka plan ses tanıma işçisini başlatır."""
         if self._is_listening or self._is_processing:
             return
+        self._idle_timer.stop()
         try:
             from core.workers.transcription_worker import TranscriptionWorker  # noqa: PLC0415
 
@@ -110,6 +122,7 @@ class VoiceBridge(QObject):
     @Slot()
     def shutdown(self) -> None:
         """Uygulama kapanırken aktif ses işçisini güvenli biçimde durdurur."""
+        self._idle_timer.stop()
         if self._worker is not None:
             self._worker.stop()
 
@@ -197,6 +210,7 @@ class VoiceBridge(QObject):
 
     def _on_finished(self) -> None:
         self._worker = None
+        self._idle_timer.start()
         self._stage = ""
         self._set_listening(False)
         self._set_processing(False)

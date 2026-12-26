@@ -7,6 +7,7 @@ import "detail"
 
 AppCard {
     id: detailRoot
+    objectName: "projectDetailPanel"
     padding: 20
     clip: true
 
@@ -15,6 +16,22 @@ AppCard {
     property int currentTab: 0
 
     signal deleteRequested(int projectId, string projectTitle)
+
+    readonly property Item dialogHost: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot
+    // Sekmeler ilk ziyarette oluşturulur, sonra yalnızca görünürlükleri değişir.
+    property var visitedTabs: ({ 0: true })
+
+    onCurrentTabChanged: {
+        if (visitedTabs[currentTab] === true) return
+        var next = Object.assign({}, visitedTabs)
+        next[currentTab] = true
+        visitedTabs = next
+    }
+
+    function openDialog(loader, item) {
+        loader.active = true
+        loader.item.open(item)
+    }
 
     // Boş Durum (Proje Seçilmemişken)
     ColumnLayout {
@@ -83,55 +100,109 @@ AppCard {
             Layout.fillHeight: true
             clip: true
 
-            ProjectSummaryTab {
+            Loader {
+                objectName: "projectTabLoader_0"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[0] === true
                 visible: detailRoot.currentTab === 0
-                project: detailRoot.p
-                onOpenTasksRequested: detailRoot.currentTab = 1
+                sourceComponent: Component {
+                    ProjectSummaryTab {
+                        project: detailRoot.p
+                        onOpenTasksRequested: detailRoot.currentTab = 1
+                    }
+                }
             }
 
-            ProjectTasksTab {
+            Loader {
+                objectName: "projectTabLoader_1"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[1] === true
                 visible: detailRoot.currentTab === 1
+                sourceComponent: Component {
+                    ProjectTasksTab { }
+                }
             }
 
-            ProjectDecisionsTab {
+            Loader {
+                objectName: "projectTabLoader_2"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[2] === true
                 visible: detailRoot.currentTab === 2
-                onAddRequested: decisionDialog.open()
-                onEditRequested: function(item) { decisionDialog.open(item); }
+                sourceComponent: Component {
+                    ProjectDecisionsTab {
+                        onAddRequested: detailRoot.openDialog(decisionDialogLoader)
+                        onEditRequested: function(item) { detailRoot.openDialog(decisionDialogLoader, item); }
+                    }
+                }
             }
 
-            ProjectNotesTab {
+            Loader {
+                objectName: "projectTabLoader_3"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[3] === true
                 visible: detailRoot.currentTab === 3
-                onAddRequested: noteDialog.open()
-                onEditRequested: function(item) { noteDialog.open(item); }
+                sourceComponent: Component {
+                    ProjectNotesTab {
+                        onAddRequested: detailRoot.openDialog(noteDialogLoader)
+                        onEditRequested: function(item) { detailRoot.openDialog(noteDialogLoader, item); }
+                    }
+                }
             }
 
-            ProjectResourcesTab {
+            Loader {
+                objectName: "projectTabLoader_4"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[4] === true
                 visible: detailRoot.currentTab === 4
-                onAddRequested: resourceDialog.open()
-                onEditRequested: function(item) { resourceDialog.open(item); }
+                sourceComponent: Component {
+                    ProjectResourcesTab {
+                        onAddRequested: detailRoot.openDialog(resourceDialogLoader)
+                        onEditRequested: function(item) { detailRoot.openDialog(resourceDialogLoader, item); }
+                    }
+                }
             }
 
-            ProjectOutputsTab {
+            Loader {
+                objectName: "projectTabLoader_5"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[5] === true
                 visible: detailRoot.currentTab === 5
-                onAddRequested: outputDialog.open()
+                sourceComponent: Component {
+                    ProjectOutputsTab { onAddRequested: detailRoot.openDialog(outputDialogLoader) }
+                }
             }
 
-            ProjectActivityTab {
+            Loader {
+                objectName: "projectTabLoader_6"
                 anchors.fill: parent
+                active: detailRoot.visitedTabs[6] === true
                 visible: detailRoot.currentTab === 6
+                sourceComponent: Component {
+                    ProjectActivityTab { }
+                }
             }
         }
     }
 
-    // Modal diyaloglar tüm ekranı kaplamak için üst kabuğa bağlanır
-    ProjectOutputDialog { id: outputDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
-    ProjectDecisionDialog { id: decisionDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
-    ProjectNoteDialog { id: noteDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
-    ProjectResourceDialog { id: resourceDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
+    // Modal diyaloglar ilk istekte oluşturulur; tüm ekranı kaplamak için üst kabuğa bağlanır
+    Loader {
+        id: outputDialogLoader
+        active: false
+        sourceComponent: Component { ProjectOutputDialog { host: detailRoot.dialogHost } }
+    }
+    Loader {
+        id: decisionDialogLoader
+        active: false
+        sourceComponent: Component { ProjectDecisionDialog { host: detailRoot.dialogHost } }
+    }
+    Loader {
+        id: noteDialogLoader
+        active: false
+        sourceComponent: Component { ProjectNoteDialog { host: detailRoot.dialogHost } }
+    }
+    Loader {
+        id: resourceDialogLoader
+        active: false
+        sourceComponent: Component { ProjectResourceDialog { host: detailRoot.dialogHost } }
+    }
 }

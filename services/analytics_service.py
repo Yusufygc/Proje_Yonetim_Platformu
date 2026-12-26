@@ -50,20 +50,26 @@ class AnalyticsService:
     def get_analytics(self, period: str, project_id: int | None) -> dict[str, Any]:
         start_dt, all_keys, fmt, label_fn = self._resolve_range(period)
         end_dt = datetime.now(timezone.utc)
+        window = analytics_overview.PeriodWindow(start_dt, end_dt, fmt, project_id)
         with self._db.session() as sess:
-            time_series = self._time_series(sess, start_dt, end_dt, fmt, all_keys, label_fn, project_id)
-            priority_dist = self._priority_dist(sess, start_dt, end_dt, project_id)
-            project_dist = self._project_dist(sess, start_dt, end_dt, project_id)
-            kpis = self._kpis(sess, start_dt, end_dt, project_id, time_series)
-            flow = analytics_overview.flow_series(sess, start_dt, end_dt, fmt, all_keys, label_fn, project_id)
+            completed = analytics_overview.completed_by_period(sess, window)
+            created = analytics_overview.created_by_period(sess, window)
+            time_series = [(label_fn(k), completed.get(k, 0)) for k in all_keys]
             status_dist = analytics_overview.status_distribution(sess, project_id)
+            priority_dist = self._priority_dist(sess, start_dt, end_dt, project_id)
+            open_priority_dist = analytics_overview.open_priority_distribution(sess, project_id)
+            project_dist = self._project_dist(sess, start_dt, end_dt, project_id)
+            total_completed = sum(completed.values())
+            kpis = self._kpis(sess, window, time_series, total_completed)
+            kpis["completion_rate"] = self._completion_rate(total_completed, status_dist)
             heatmap = analytics_overview.activity_heatmap(sess, project_id, end_dt.date())
         return {
-            "flow_series": flow,
+            "flow_series": analytics_overview.flow_series(all_keys, label_fn, created, completed),
             "status_distribution": status_dist,
             "heatmap": heatmap,
             "time_series": time_series,
             "priority_distribution": priority_dist,
+            "open_priority_distribution": open_priority_dist,
             "project_distribution": project_dist,
             "kpis": kpis,
             "period": period,
@@ -90,29 +96,6 @@ class AnalyticsService:
         keys = [str(today.year - i) for i in range(4, -1, -1)]
         return start, keys, "%Y", _fmt_yearly
 
-    def _time_series(
-        self,
-        sess: Any,
-        start: datetime,
-        end: datetime,
-        fmt: str,
-        all_keys: list[str],
-        label_fn: Callable[[str], str],
-        project_id: int | None,
-    ) -> list[tuple[str, int]]:
-        period_col = func.strftime(fmt, Task.completed_at).label("period")
-        stmt = (
-            select(period_col, func.count(Task.id).label("cnt"))
-            .where(Task.status == TaskStatus.DONE.value)
-            .where(Task.completed_at >= start)
-            .where(Task.completed_at <= end)
-            .group_by(period_col)
-        )
-        if project_id is not None:
-            stmt = stmt.where(Task.project_id == project_id)
-        raw = {row.period: row.cnt for row in sess.execute(stmt)}
-        return [(label_fn(k), raw.get(k, 0)) for k in all_keys]
-
     def _priority_dist(
         self, sess: Any, start: datetime, end: datetime, project_id: int | None
     ) -> dict[str, int]:
@@ -131,76 +114,66 @@ class AnalyticsService:
 
     def _project_dist(
         self, sess: Any, start: datetime, end: datetime, project_id: int | None
-    ) -> list[tuple[str, int]]:
+    ) -> list[tuple[int, str, int]]:
         stmt = (
-            select(Project.title, func.count(Task.id).label("cnt"))
+            select(Project.id, Project.title, func.count(Task.id).label("cnt"))
             .join(Project, Task.project_id == Project.id)
             .where(Task.status == TaskStatus.DONE.value)
             .where(Task.completed_at >= start)
             .where(Task.completed_at <= end)
             .group_by(Project.id)
             .order_by(func.count(Task.id).desc())
-            .limit(8)
+            .limit(12)
         )
         if project_id is not None:
             stmt = stmt.where(Task.project_id == project_id)
-        return [(row.title, row.cnt) for row in sess.execute(stmt)]
+        return [(row.id, row.title, row.cnt) for row in sess.execute(stmt)]
 
     def _kpis(
         self,
         sess: Any,
-        start: datetime,
-        end: datetime,
-        project_id: int | None,
+        window: analytics_overview.PeriodWindow,
         time_series: list[tuple[str, int]],
+        total_completed: int,
     ) -> dict[str, Any]:
-        total_completed = self._total_completed(sess, start, end, project_id)
+        start, end, project_id = window.start, window.end, window.project_id
+        avg_days = analytics_overview.avg_completion_days(sess, start, end, project_id)
         best_label, best_count = self._best_period(time_series)
+        deltas = analytics_overview.period_deltas(sess, start, end, project_id, total_completed, avg_days)
         return {
             "total_completed": total_completed,
-            "completion_rate": self._completion_rate(sess, start, end, project_id),
             "streak_days": self._streak_days(sess, project_id),
             "best_period_label": best_label,
             "best_period_count": best_count,
-            "avg_completion_days": analytics_overview.avg_completion_days(sess, start, end, project_id),
+            "avg_completion_days": avg_days,
+            **deltas,
         }
 
-    def _total_completed(
-        self, sess: Any, start: datetime, end: datetime, project_id: int | None
-    ) -> int:
-        stmt = (
-            select(func.count(Task.id))
-            .where(Task.status == TaskStatus.DONE.value)
-            .where(Task.completed_at >= start)
-            .where(Task.completed_at <= end)
-        )
-        if project_id is not None:
-            stmt = stmt.where(Task.project_id == project_id)
-        return sess.scalar(stmt) or 0
-
-    def _completion_rate(
-        self, sess: Any, start: datetime, end: datetime, project_id: int | None
-    ) -> float:
-        done = self._total_completed(sess, start, end, project_id)
-        open_stmt = select(func.count(Task.id)).where(
-            Task.status.not_in([TaskStatus.DONE.value, TaskStatus.CANCELLED.value])
-        )
-        if project_id is not None:
-            open_stmt = open_stmt.where(Task.project_id == project_id)
-        open_count = sess.scalar(open_stmt) or 0
+    @staticmethod
+    def _completion_rate(done: int, status_counts: dict[str, int]) -> float:
+        """Dönemde bitenlerin, bunlar ve hâlâ açık görevler toplamına oranı."""
+        closed = (TaskStatus.DONE.value, TaskStatus.CANCELLED.value)
+        open_count = sum(count for status, count in status_counts.items() if status not in closed)
         total = done + open_count
         return round(done / total * 100, 1) if total else 0.0
 
     def _streak_days(self, sess: Any, project_id: int | None) -> int:
         stmt = select(func.strftime("%Y-%m-%d", Task.completed_at)).where(
             Task.status == TaskStatus.DONE.value
-        ).where(Task.completed_at.is_not(None))
+        ).where(Task.completed_at.is_not(None)).distinct()
         if project_id is not None:
             stmt = stmt.where(Task.project_id == project_id)
         done_dates = {date.fromisoformat(r[0]) for r in sess.execute(stmt) if r[0]}
-        today = date.today()
+        today = datetime.now(timezone.utc).date()
+        # Dün görev bitirildiyse bugün henüz bitmese bile seri sıfırlanmasın.
+        yesterday = today - timedelta(days=1)
+        if today in done_dates:
+            current = today
+        elif yesterday in done_dates:
+            current = yesterday
+        else:
+            return 0
         streak = 0
-        current = today
         while current in done_dates:
             streak += 1
             current -= timedelta(days=1)

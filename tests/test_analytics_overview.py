@@ -123,3 +123,62 @@ def test_get_analytics_when_tasks_created_and_done_should_report_flow_and_new_kp
     assert "on_time_rate" not in analytics["kpis"]
     assert analytics["status_distribution"]["DONE"] == 1
     assert len(analytics["heatmap"]["cells"]) == 84
+
+
+def test_streak_days_when_last_completed_yesterday_should_keep_streak_alive(stack: dict[str, Any]) -> None:
+    today = datetime.now(timezone.utc).date()
+    for offset in (1, 2, 3):
+        task = stack["tasks"].create_task(stack["project"].id, f"Gün-{offset}")
+        _finish(stack, task.id, _utc(today - timedelta(days=offset + 1)), _utc(today - timedelta(days=offset)))
+
+    analytics = AnalyticsService(stack["db"]).get_analytics("daily", None)
+
+    assert analytics["kpis"]["streak_days"] == 3
+
+
+def test_open_priority_distribution_when_open_and_done_tasks_should_count_only_open(stack: dict[str, Any]) -> None:
+    open_high = stack["tasks"].create_task(stack["project"].id, "Açık yüksek", priority="HIGH")
+    done_high = stack["tasks"].create_task(stack["project"].id, "Biten yüksek", priority="HIGH")
+    cancelled = stack["tasks"].create_task(stack["project"].id, "İptal", priority="CRITICAL")
+    stack["tasks"].update_task(done_high.id, status="DONE")
+    stack["tasks"].update_task(cancelled.id, status="CANCELLED")
+    assert open_high.id
+
+    with stack["db"].session() as sess:
+        dist = analytics_overview.open_priority_distribution(sess, stack["project"].id)
+
+    assert dist == {"HIGH": 1}
+
+
+def test_period_deltas_when_previous_period_had_tasks_should_compute_completed_and_avg_deltas(
+    stack: dict[str, Any],
+) -> None:
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(days=7)
+    # Önceki 7 günde 1 görev (2 gün sürdü), mevcut 7 günde 3 görev (1 gün sürdü).
+    prev_task = stack["tasks"].create_task(stack["project"].id, "Önceki")
+    _finish(stack, prev_task.id, start - timedelta(days=5), start - timedelta(days=3))
+    for i in range(3):
+        cur = stack["tasks"].create_task(stack["project"].id, f"Mevcut {i}")
+        _finish(stack, cur.id, now - timedelta(days=2), now - timedelta(days=1))
+
+    with stack["db"].session() as sess:
+        deltas = analytics_overview.period_deltas(sess, start, now, stack["project"].id, 3, 1.0)
+
+    assert deltas == {
+        "completed_delta": 2,
+        "has_completed_delta": True,
+        "avg_days_delta": -1.0,
+        "has_avg_days_delta": True,
+    }
+
+
+def test_project_distribution_when_completed_should_include_project_id(stack: dict[str, Any]) -> None:
+    now = datetime.now(timezone.utc)
+    task = stack["tasks"].create_task(stack["project"].id, "Proje kimlikli görev")
+    _finish(stack, task.id, now - timedelta(days=1), now)
+
+    analytics = AnalyticsService(stack["db"]).get_analytics("daily", None)
+
+    assert analytics["project_distribution"] == [(stack["project"].id, "Analitik", 1)]
+    assert "open_priority_distribution" in analytics

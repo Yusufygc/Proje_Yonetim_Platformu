@@ -29,10 +29,14 @@ class ThemeBridge(QObject):
         super().__init__(parent=parent)
         self._theme_mgr = theme_mgr
         self._prefs = prefs
+        # QML her boyamada isDark okur; her okumada kayıt defterine gitmemek için önbellekte tutulur.
+        self._is_dark: bool | None = None
         self._theme_mgr.theme_changed.connect(self._on_theme_changed)
 
     def _on_theme_changed(self, theme_name: str) -> None:
         logger.debug("QML ThemeBridge tema değişimi algıladı: %s", theme_name)  # l10n: log
+        # Mod köprü dışından (ayarlar ekranı) da değişebilir; sinyalden önce geçersiz kılınır.
+        self._is_dark = None
         self.themeChanged.emit()
 
     @Property(str, notify=themeChanged)
@@ -72,7 +76,9 @@ class ThemeBridge(QObject):
 
     @Property(bool, notify=themeChanged)
     def isDark(self) -> bool:
-        return self._prefs.theme.load_active_mode() == "dark"
+        if self._is_dark is None:
+            self._is_dark = self._prefs.theme.load_active_mode() == "dark"
+        return self._is_dark
 
     @Property(str, notify=themeChanged)
     def background(self) -> str:

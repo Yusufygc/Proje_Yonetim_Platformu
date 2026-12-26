@@ -2,17 +2,25 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from typing import TYPE_CHECKING, Any, Optional
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
+from core.events.app_events import TASK_FOCUS_REQUESTED
 from domain.models.task import Task
+from presentation.utils.i18n import tr
 from presentation.viewmodels.error_reporting import forward_errors_to_toast
 from presentation.viewmodels.qt_properties import variant_list_property
 from presentation.viewmodels.task_clipboard import collect_task_copy_lines
 from presentation.viewmodels.task_list_model import TaskListModel
 from presentation.viewmodels.task_reorder import compute_relative_move
+from presentation.viewmodels.task_undo import (
+    restore_task_status,
+    restore_task_subtree,
+    snapshot_task_subtree,
+)
 
 if TYPE_CHECKING:
     from app.di_container import DIContainer
@@ -42,6 +50,7 @@ class TaskViewModel(QObject):
         self._selected_task_id: int = 0
 
         self._tasks_cache: list[Task] = []
+        self._status_counts: Counter[str] = Counter()
         self._connect_signals()
         self._subscribe_events()
         self.loadProjects()
@@ -55,9 +64,9 @@ class TaskViewModel(QObject):
         self._project_controller.projects_loaded.connect(self._on_projects_loaded)
 
     def _subscribe_events(self) -> None:
-        self._event_bus.subscribe("task.created", self._on_bus_task_changed)
-        self._event_bus.subscribe("task.updated", self._on_bus_task_changed)
-        self._event_bus.subscribe("task.deleted", self._on_bus_task_changed)
+        # Görev değişiklikleri controller sinyallerinden gelir; aynı olayı EventBus'tan da dinlemek
+        # listeyi iki kez yükletiyordu.
+        self._event_bus.subscribe(TASK_FOCUS_REQUESTED, self._on_task_focus_requested)
         for evt in ("project.created", "project.archived", "project.restored", "project.deleted", "idea.converted"):
             self._event_bus.subscribe(evt, self._on_bus_project_changed)
 
@@ -85,15 +94,15 @@ class TaskViewModel(QObject):
 
     @Property(int, notify=statsChanged)
     def completedTasks(self) -> int:
-        return sum(1 for t in self._tasks_cache if t.status == "DONE")
+        return self._status_counts["DONE"]
 
     @Property(int, notify=statsChanged)
     def inProgressTasks(self) -> int:
-        return sum(1 for t in self._tasks_cache if t.status == "IN_PROGRESS")
+        return self._status_counts["IN_PROGRESS"]
 
     @Property(int, notify=statsChanged)
     def blockedTasks(self) -> int:
-        return sum(1 for t in self._tasks_cache if t.status == "BLOCKED")
+        return self._status_counts["BLOCKED"]
 
     # ── Controller & Event Callbacks ────────────────────────────────────────
 
@@ -105,9 +114,7 @@ class TaskViewModel(QObject):
             self._selected_project_id = 0
             self._loaded_tasks_project_id = 0
             self.selectedProjectChanged.emit(0)
-            self._tasks_cache = []
-            self._task_model.set_tasks([])
-            self.statsChanged.emit()
+            self._apply_tasks([])
             return
 
         if any(p["id"] == self._selected_project_id for p in self._projects):
@@ -121,10 +128,14 @@ class TaskViewModel(QObject):
     def _on_tasks_loaded(self, project_id: int, tasks: list[Task]) -> None:
         if project_id != self._selected_project_id:
             return
+        self._apply_tasks(tasks)
+        self._refresh_selected_task()
+
+    def _apply_tasks(self, tasks: list[Task]) -> None:
         self._tasks_cache = list(tasks)
+        self._status_counts = Counter(t.status for t in tasks)
         self._task_model.set_tasks(tasks)
         self.statsChanged.emit()
-        self._refresh_selected_task()
 
     def _on_task_modified(self, task: Any) -> None:
         if self._selected_project_id:
@@ -137,12 +148,14 @@ class TaskViewModel(QObject):
         if self._selected_project_id:
             self._task_controller.load_tasks(self._selected_project_id)
 
-    def _on_bus_task_changed(self, **kwargs: Any) -> None:
-        if self._selected_project_id:
-            self._task_controller.load_tasks(self._selected_project_id)
-
     def _on_bus_project_changed(self, **kwargs: Any) -> None:
         self.loadProjects()
+
+    def _on_task_focus_requested(self, project_id: int = 0, task_id: int = 0, **kwargs: Any) -> None:
+        if project_id > 0:
+            self.selectProject(project_id)
+        if task_id > 0:
+            self.selectTask(task_id)
 
     # ── Diğer ViewModel'ler için tipli erişim (QML kullanmaz) ───────────────
 
@@ -181,7 +194,37 @@ class TaskViewModel(QObject):
 
     @Slot(int)
     def toggleTaskStatus(self, task_id: int) -> None:
+        before = self._task_controller.get_task_sync(task_id)
+        prev_status = before.status if before is not None else ""
+        prev_order = before.order_index if before is not None else 0
+        prev_blocked = before.blocked_reason if before is not None else None
         self._task_controller.toggle_status(task_id)
+        after = self._task_controller.get_task_sync(task_id)
+        if before is None or after is None or after.status == prev_status:
+            return
+        msg = (
+            tr("task_completed_toast", "Görev tamamlandı")
+            if after.status == "DONE"
+            else tr("task_reopened_toast", "Görev yeniden açıldı")
+        )
+        self._event_bus.publish(
+            "toast.show",
+            message=msg,
+            type_="success" if after.status == "DONE" else "info",
+            duration=5000,
+            action_label=tr("action_undo", "Geri Al"),
+            on_action=lambda: self._undo_status_change(task_id, prev_status, prev_order, prev_blocked),
+        )
+
+    def _undo_status_change(
+        self, task_id: int, prev_status: str, prev_order: int, prev_blocked: str | None
+    ) -> None:
+        if restore_task_status(self._task_controller, task_id, prev_status, prev_order, prev_blocked):
+            self._event_bus.publish(
+                "toast.show",
+                message=tr("task_restored_toast", "İşlem geri alındı"),
+                type_="info",
+            )
 
     @Slot(int, int)
     def toggleChecklistItem(self, item_id: int, task_id: int) -> None:
@@ -223,8 +266,28 @@ class TaskViewModel(QObject):
 
     @Slot(int)
     def deleteTask(self, task_id: int) -> None:
+        snapshots = snapshot_task_subtree(self._tasks_cache, task_id)
+        if not snapshots:
+            single = self._task_controller.get_task_sync(task_id)
+            if single is not None:
+                snapshots = snapshot_task_subtree([single], task_id)
         self._task_controller.delete_task(task_id)
-        self._event_bus.publish("toast.show", message="Görev silindi", type_="info")  # l10n: data
+        self._event_bus.publish(
+            "toast.show",
+            message=tr("task_deleted_toast", "Görev silindi"),
+            type_="info",
+            duration=5000,
+            action_label=tr("action_undo", "Geri Al") if snapshots else "",
+            on_action=(lambda: self._undo_delete(snapshots)) if snapshots else None,
+        )
+
+    def _undo_delete(self, snapshots: list[Any]) -> None:
+        if restore_task_subtree(self._task_controller, snapshots):
+            self._event_bus.publish(
+                "toast.show",
+                message=tr("task_restored_toast", "İşlem geri alındı"),
+                type_="info",
+            )
 
     @Slot(str)
     def setSearchQuery(self, query: str) -> None:

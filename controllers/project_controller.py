@@ -157,7 +157,6 @@ class ProjectController(QObject):
         self._service.restore_archived_project(project_id)
         self.project_restored.emit(project_id)
         self._event_bus.publish("project.restored", project_id=project_id)
-        self.load_projects()
         return True
 
     @reports_errors("Projeler sıralanırken hata oluştu.", fallback=False)

@@ -13,19 +13,20 @@ Masaüstü tabanlı proje, görev ve fikir yönetim uygulaması. PySide6 ile olu
 
 ## Özellikler
 
-- 📊 **Ana Panel** — İstatistik kartları, hızlı eylemler, yüksek öncelikli açık görevler ve son eklenen fikirler tek ekranda
+- 📊 **Ana Panel** — İstatistik kartları, hızlı eylemler, devam eden görevleri tek tıkla tamamlama, yüksek öncelikli açık görevler ve son eklenen fikirler tek ekranda
 - 📁 **Proje Yönetimi** — Durum takibi (Planlandı, Aktif, Beklemede, Tamamlandı…), süreç aşamaları, sağlık durumu, öncelik, karar kayıtları, notlar ve kaynak bağlantıları
 - 🗂️ **WBS Görev Ağacı** — Hiyerarşik iş kırılım yapısı; sürükle-bırak ile sıralama; durum, öncelik ve türe göre filtreleme; görev istatistik çubuğu; satırda açılan checklist; sağ tık menüsü
 - 💡 **Fikir Yönetimi** — Ham fikirden projeye dönüşüm akışını izleme; durum ve önceliğe göre takip
-- 🔎 **Hızlı Arama ve Arşiv** — `Ctrl+K` / `Ctrl+F` ile uygulama genelinde arama; arşivlenen projeleri geri yükleme; tüm veriyi JSON olarak dışa aktarma
+- 🔎 **Hızlı Arama, Komut Paleti ve Arşiv** — `Ctrl+K` / `Ctrl+F` ile ok tuşu destekli arama, sesli destekli hızlı görev/fikir ekleme; arşivlenen projeleri geri yükleme; tüm veriyi JSON olarak dışa aktarma
 - 🎨 **Tema Desteği** — Koyu ve açık tema; 6 küratörlü renk paleti (Slate, Indigo, Emerald, Ocean, Rose, Violet), temalara özel desenli kenar çubuğu arka planları
 - 🌐 **Yerelleştirme** — Türkçe ve İngilizce arayüz; tüm metinler çeviri anahtarları üzerinden yönetilir
 - 🔔 **Toast Bildirimleri** — İşlem sonuçları için animasyonlu, otomatik kapanan bildirim sistemi
 - 💾 **Otomatik Yedekleme** — Başlangıçta arka planda veritabanı yedeği; `%LOCALAPPDATA%\ProjeTakip\.backups\` altında saklanır
 - 🎤 **Sesli Komut (Çevrimdışı)** — `whisper.cpp` (`ggml-large-v3-turbo-q5_0`) modeliyle mikrofondan görev/fikir başlığı, açıklama ve notları yüksek doğruluklu Türkçe metne dönüştürerek girme; internet/API anahtarı gerektirmez (model ilk kullanımda otomatik indirilir)
 - 📝 **Notlar ve Çizim Tuvali** — Markdown destekli otomatik kaydedilen notlar, serbest çizim, geometrik şekiller, resim ekleme ve kaydırılabilir tuval araç çubuğu
-- 📋 **Görev Kopyalama & Akıllı Ağaç** — Panoya kopyalama ve anında çoğaltma (duplicate), tamamlanan alt görevlerin otomatik daraltılması ve kaydırma konumu koruması
-- 📈 **Gelişmiş Metrikler ve Analitik** — KPI kartları, zaman serileri, proje bazlı filtreleme ve performans istatistikleri
+- 📋 **Görev Kopyalama, Kısayollar & Akıllı Ağaç** — Panoya kopyalama ve anında çoğaltma (duplicate), `Space` ile hızlı tamamlama, 5 saniyelik "Geri Al" bildirimi, tamamlanan alt görevlerin otomatik daraltılması ve kaydırma konumu koruması
+- 📈 **Gelişmiş Metrikler ve Analitik** — Dönem farkı rozetli KPI kartları, sekmeli Akış/Tamamlanan grafiği, tıklanabilir durum/proje filtreleme, `Biten | Açık` öncelik dağılımı ve ısı haritası
+- 📖 **Kullanma Kılavuzu** — Sol kenar çubuğundan erişilen, gerçek ekran görüntülü (büyütme destekli), bölüm bölüm kullanım rehberi ve kısayollar
 
 ---
 

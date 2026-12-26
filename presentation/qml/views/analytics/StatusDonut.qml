@@ -1,8 +1,9 @@
 import QtQuick 2.15
+import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import "../../components"
 
-// Tüm görevlerin durum dağılımı halkası; ortada toplam görev sayısı.
+// Tüm görevlerin durum dağılımı halkası; satıra tıklayınca Görevler ekranında ilgili durum filtrelenir.
 AppCard {
     id: root
     height: 250
@@ -54,7 +55,6 @@ AppCard {
                         var radius = width / 2 - 12
                         ctx.lineWidth = 20
                         ctx.lineCap = "butt"
-                        // Boş halka izi: veri yokken de şekil görünsün.
                         ctx.strokeStyle = themeBridge.border
                         ctx.beginPath()
                         ctx.arc(cx, cy, radius, 0, 2 * Math.PI)
@@ -69,8 +69,6 @@ AppCard {
                             var item = root.statuses[i]
                             if (item.value === 0) continue
                             var sweep = item.value / root.total * 2 * Math.PI
-                            // Boşluk dilimden büyük olursa bitiş açısı başlangıcın gerisine düşer ve Canvas
-                            // neredeyse tam daire çizip önceki dilimlerin rengini ezer; bu yüzden boşluk kısılır.
                             var segGap = Math.min(gap, sweep / 2)
                             ctx.strokeStyle = item.color
                             ctx.beginPath()
@@ -103,40 +101,68 @@ AppCard {
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
+                spacing: 2
                 width: parent.width - 150 - 18
 
                 Repeater {
                     model: root.statuses
 
-                    Row {
+                    Rectangle {
                         width: parent.width
-                        spacing: 8
+                        height: 26
+                        radius: 6
                         opacity: modelData.value > 0 ? 1.0 : 0.45
+                        color: statusMouse.containsMouse && modelData.value > 0 ? themeBridge.hoverOverlay : "transparent"
 
-                        Rectangle {
-                            width: 10
-                            height: 10
-                            radius: 5
-                            color: modelData.color
-                            anchors.verticalCenter: parent.verticalCenter
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            spacing: 8
+
+                            Rectangle {
+                                width: 10
+                                height: 10
+                                radius: 5
+                                color: modelData.color
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                text: modelData.label
+                                width: parent.width - 18 - countText.width - 8
+                                font.pixelSize: 12
+                                color: themeBridge.textPrimary
+                                elide: Text.ElideRight
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                id: countText
+                                text: modelData.value.toString()
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                                color: themeBridge.textSecondary
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
-                        Text {
-                            text: modelData.label
-                            width: parent.width - 18 - countText.width - 8
-                            font.pixelSize: 12
-                            color: themeBridge.textPrimary
-                            elide: Text.ElideRight
-                            anchors.verticalCenter: parent.verticalCenter
+
+                        MouseArea {
+                            id: statusMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: modelData.value > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (modelData.value <= 0) return
+                                if (analyticsViewModel.projectId > 0) {
+                                    taskViewModel.selectProject(analyticsViewModel.projectId)
+                                }
+                                taskViewModel.setStatusFilter(modelData.key)
+                                navBridge.navigateTo("tasks")
+                            }
                         }
-                        Text {
-                            id: countText
-                            text: modelData.value.toString()
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                            color: themeBridge.textSecondary
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
+
+                        ToolTip.visible: statusMouse.containsMouse && modelData.value > 0
+                        ToolTip.delay: 250
+                        ToolTip.text: i18nBridge.tr("analytics_status_click_tip", "Görevler ekranında filtrele")
                     }
                 }
             }

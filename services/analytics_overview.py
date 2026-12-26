@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -58,40 +59,55 @@ def status_distribution(sess: Any, project_id: int | None) -> dict[str, int]:
     return {row[0]: row[1] for row in sess.execute(stmt)}
 
 
+@dataclass(frozen=True)
+class PeriodWindow:
+    """Dönem bazlı sayımların ortak süzgeci."""
+
+    start: datetime
+    end: datetime
+    fmt: str  # strftime dönem anahtarı
+    project_id: int | None
+
+
 def flow_series(
-    sess: Any,
-    start: datetime,
-    end: datetime,
-    fmt: str,
     all_keys: list[str],
     label_fn: Callable[[str], str],
-    project_id: int | None,
+    created: dict[str, int],
+    completed: dict[str, int],
 ) -> list[tuple[str, int, int]]:
     """Dönem başına (etiket, açılan görev, tamamlanan görev); çizgiler ayrışıyorsa iş birikiyordur."""
-    created = _count_by_period(sess, Task.created_at, start, end, fmt, project_id, done_only=False)
-    completed = _count_by_period(sess, Task.completed_at, start, end, fmt, project_id, done_only=True)
     return [(label_fn(k), created.get(k, 0), completed.get(k, 0)) for k in all_keys]
 
 
-def _count_by_period(
-    sess: Any, column: Any, start: datetime, end: datetime, fmt: str, project_id: int | None, done_only: bool
-) -> dict[str, int]:
-    period_col = func.strftime(fmt, column).label("period")
+def created_by_period(sess: Any, window: PeriodWindow) -> dict[str, int]:
+    return _count_by_period(sess, Task.created_at, window)
+
+
+def completed_by_period(sess: Any, window: PeriodWindow) -> dict[str, int]:
+    return _count_by_period(sess, Task.completed_at, window, Task.status == TaskStatus.DONE.value)
+
+
+def _count_by_period(sess: Any, column: Any, window: PeriodWindow, *extra: Any) -> dict[str, int]:
+    period_col = func.strftime(window.fmt, column).label("period")
     stmt = (
         select(period_col, func.count(Task.id).label("cnt"))
-        .where(column >= start)
-        .where(column <= end)
+        .where(column >= window.start, column <= window.end, *extra)
         .group_by(period_col)
     )
-    if done_only:
-        stmt = stmt.where(Task.status == TaskStatus.DONE.value)
-    if project_id is not None:
-        stmt = stmt.where(Task.project_id == project_id)
+    if window.project_id is not None:
+        stmt = stmt.where(Task.project_id == window.project_id)
     return {row.period: row.cnt for row in sess.execute(stmt)}
 
 
 def avg_completion_days(sess: Any, start: datetime, end: datetime, project_id: int | None) -> float:
     """Dönemde biten görevlerin oluşturulmadan tamamlanmaya geçen ortalama süresi (gün)."""
+    return _completion_stats(sess, start, end, project_id)[1]
+
+
+def _completion_stats(
+    sess: Any, start: datetime, end: datetime, project_id: int | None
+) -> tuple[int, float]:
+    """Dönemde biten görev sayısı ve ortalama tamamlanma süresi; tek sorguyla."""
     stmt = (
         select(Task.created_at, Task.completed_at)
         .where(Task.status == TaskStatus.DONE.value)
@@ -100,11 +116,47 @@ def avg_completion_days(sess: Any, start: datetime, end: datetime, project_id: i
     )
     if project_id is not None:
         stmt = stmt.where(Task.project_id == project_id)
+    rows = sess.execute(stmt).all()
     spans = [
         (_naive_utc(row.completed_at) - _naive_utc(row.created_at)).total_seconds() / 86400
-        for row in sess.execute(stmt)
+        for row in rows
         if row.created_at is not None and row.completed_at is not None
     ]
     if not spans:
-        return 0.0
-    return round(max(0.0, sum(spans) / len(spans)), 1)
+        return len(rows), 0.0
+    return len(rows), round(max(0.0, sum(spans) / len(spans)), 1)
+
+
+def open_priority_distribution(sess: Any, project_id: int | None) -> dict[str, int]:
+    """Tamamlanmamış veya iptal edilmemiş görevlerin öncelik dağılımı."""
+    stmt = (
+        select(Task.priority, func.count(Task.id))
+        .where(Task.status.not_in([TaskStatus.DONE.value, TaskStatus.CANCELLED.value]))
+        .group_by(Task.priority)
+    )
+    if project_id is not None:
+        stmt = stmt.where(Task.project_id == project_id)
+    return {row[0]: row[1] for row in sess.execute(stmt)}
+
+
+def period_deltas(
+    sess: Any,
+    start: datetime,
+    end: datetime,
+    project_id: int | None,
+    current_completed: int,
+    current_avg_days: float,
+) -> dict[str, Any]:
+    """Önceki eşdeğer döneme göre tamamlanan görev ve ortalama süre farklarını döndürür."""
+    prev_start = start - (end - start)
+    prev_end = start - timedelta(microseconds=1)
+    prev_completed, prev_avg_days = _completion_stats(sess, prev_start, prev_end, project_id)
+    completed_delta = current_completed - prev_completed
+    avg_valid = current_avg_days > 0 and prev_avg_days > 0
+    avg_days_delta = round(current_avg_days - prev_avg_days, 1) if avg_valid else 0.0
+    return {
+        "completed_delta": completed_delta,
+        "has_completed_delta": (prev_completed > 0 or current_completed > 0) and completed_delta != 0,
+        "avg_days_delta": avg_days_delta,
+        "has_avg_days_delta": avg_valid and avg_days_delta != 0.0,
+    }

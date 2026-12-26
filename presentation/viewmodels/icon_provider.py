@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from urllib.parse import parse_qs, unquote, urlparse
 
 from PySide6.QtCore import QByteArray, QSize, Qt
@@ -13,6 +14,7 @@ from core.managers.icon_manager import IconManager
 
 logger = logging.getLogger(__name__)
 _DEFAULT_SIZE = 64
+_MAX_CACHED_PIXMAPS = 512
 
 _ICON_ALIASES: dict[str, str] = {
     "ideas": "lightbulb",
@@ -123,31 +125,44 @@ class IconImageProvider(QQuickImageProvider):
     def __init__(self, icon_mgr: IconManager) -> None:
         super().__init__(QQuickImageProvider.ImageType.Pixmap)
         self._icon_mgr = icon_mgr
-        self._cache: dict[str, QPixmap] = {}
+        # En uzun süredir istenmeyen ikon önce atılır (LRU).
+        self._cache: OrderedDict[tuple[str, int, int], QPixmap] = OrderedDict()
+
+    def clear_cache(self) -> None:
+        """Tema değişince eski renklerin pixmap'lerini bırakır."""
+        self._cache.clear()
 
     def requestPixmap(self, path_id: str, size: QSize, requested_size: QSize) -> QPixmap:
         """QML'den gelen ikon isteğini çözümler ve boyanmış QPixmap döner."""
-        if path_id in self._cache:
-            return self._cache[path_id]
-
-        icon_name, color = self._parse_request(path_id)
         width, height = self._calculate_dimensions(requested_size)
-        fill_color = color or "#FFFFFF"
+        key = (path_id, width, height)
+        cached = self._cache.get(key)
+        if cached is not None:
+            self._cache.move_to_end(key)
+            return cached
 
-        resolved_name = _ICON_ALIASES.get(icon_name, icon_name)
-        if resolved_name in _BUILTIN_SVGS:
-            svg = _BUILTIN_SVGS[resolved_name].format(color=fill_color)
-        else:
-            svg = self._icon_mgr.get_svg_content(resolved_name, fill_color)
-
+        svg = self._load_svg(path_id)
         if not svg:
             empty = QPixmap(width, height)
             empty.fill(Qt.GlobalColor.transparent)
             return empty
 
         pixmap = self._render_svg(svg, width, height)
-        self._cache[path_id] = pixmap
+        self._store(key, pixmap)
         return pixmap
+
+    def _load_svg(self, path_id: str) -> str:
+        icon_name, color = self._parse_request(path_id)
+        fill_color = color or "#FFFFFF"
+        resolved_name = _ICON_ALIASES.get(icon_name, icon_name)
+        if resolved_name in _BUILTIN_SVGS:
+            return _BUILTIN_SVGS[resolved_name].format(color=fill_color)
+        return self._icon_mgr.get_svg_content(resolved_name, fill_color)
+
+    def _store(self, key: tuple[str, int, int], pixmap: QPixmap) -> None:
+        self._cache[key] = pixmap
+        if len(self._cache) > _MAX_CACHED_PIXMAPS:
+            self._cache.popitem(last=False)
 
     def _parse_request(self, path_id: str) -> tuple[str, str | None]:
         parsed = urlparse(path_id)

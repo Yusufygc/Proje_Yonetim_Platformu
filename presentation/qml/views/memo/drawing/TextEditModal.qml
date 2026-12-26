@@ -25,13 +25,13 @@ Item {
 
     Shortcut {
         sequences: ["Return", "Enter"]
-        enabled: modal.active
+        enabled: modal.visible && modal.active
         onActivated: modal.applied(blockTextInput.text)
     }
 
     Shortcut {
         sequence: "Escape"
-        enabled: modal.active
+        enabled: modal.visible && modal.active
         onActivated: modal.canceled()
     }
 

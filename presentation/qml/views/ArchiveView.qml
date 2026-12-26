@@ -29,9 +29,9 @@ Item {
         return out;
     }
 
-    Component.onCompleted: {
-        archiveViewModel.loadArchivedProjects();
-    }
+    // Sayfa bellekte tutulduğu için veri yalnızca eskidiyse yeniden yüklenir.
+    Component.onCompleted: if (archiveViewModel) archiveViewModel.refreshIfDirty()
+    onVisibleChanged: if (visible && archiveViewModel) archiveViewModel.refreshIfDirty()
 
     ColumnLayout {
         anchors.fill: parent
@@ -190,106 +190,99 @@ Item {
         }
 
         // ── Arşiv Listesi ───────────────────────────────────────────────────
-        ScrollView {
-            id: archiveScroll
+        ListView {
+            id: archiveList
             Layout.fillWidth: true
             Layout.fillHeight: true
-            contentWidth: availableWidth
             clip: true
+            spacing: 10
+            boundsBehavior: Flickable.StopAtBounds
             visible: archiveViewRoot.filteredProjects.length > 0
+            model: archiveViewRoot.filteredProjects
 
             ScrollBar.vertical: AppScrollBar { }
 
-            Column {
-                width: archiveScroll.availableWidth - (archiveScroll.contentHeight > archiveScroll.height ? 12 : 0)
-                spacing: 10
+            delegate: AppCard {
+                width: archiveList.width - (archiveList.contentHeight > archiveList.height ? 12 : 0)
+                height: 76
+                padding: 14
 
-                Repeater {
-                    model: archiveViewRoot.filteredProjects
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 14
 
-                    AppCard {
-                        width: parent.width
-                        height: 76
-                        padding: 14
+                    Rectangle {
+                        width: 40
+                        height: 40
+                        radius: 8
+                        color: themeBridge.surfaceAlt
+                        border.width: 1
+                        border.color: themeBridge.border
+                        Layout.alignment: Qt.AlignVCenter
 
-                        RowLayout {
-                            anchors.fill: parent
-                            spacing: 14
+                        AppIcon {
+                            name: "archive"
+                            size: 18
+                            color: themeBridge.textMuted
+                            anchors.centerIn: parent
+                        }
+                    }
 
-                            Rectangle {
-                                width: 40
-                                height: 40
-                                radius: 8
-                                color: themeBridge.surfaceAlt
-                                border.width: 1
-                                border.color: themeBridge.border
-                                Layout.alignment: Qt.AlignVCenter
+                    Column {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 4
 
-                                AppIcon {
-                                    name: "archive"
-                                    size: 18
-                                    color: themeBridge.textMuted
-                                    anchors.centerIn: parent
-                                }
+                        Row {
+                            spacing: 8
+
+                            Text {
+                                text: modelData.title
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                                color: themeBridge.textPrimary
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                anchors.verticalCenter: parent.verticalCenter
                             }
 
-                            Column {
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 4
-
-                                Row {
-                                    spacing: 8
-
-                                    Text {
-                                        text: modelData.title
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                        color: themeBridge.textPrimary
-                                        elide: Text.ElideRight
-                                        maximumLineCount: 1
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-
-                                    AppBadge {
-                                        text: modelData.statusLabel
-                                        variant: "neutral"
-                                        size: "sm"
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-                                }
-
-                                Text {
-                                    text: modelData.shortDescription || i18nBridge.tr("common_no_desc", "Açıklama belirtilmemiş")
-                                    font.pixelSize: 12
-                                    color: themeBridge.textSecondary
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
-                                    width: parent.width
-                                }
+                            AppBadge {
+                                text: modelData.statusLabel
+                                variant: "neutral"
+                                size: "sm"
+                                anchors.verticalCenter: parent.verticalCenter
                             }
+                        }
 
-                            RowLayout {
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 8
+                        Text {
+                            text: modelData.shortDescription || i18nBridge.tr("common_no_desc", "Açıklama belirtilmemiş")
+                            font.pixelSize: 12
+                            color: themeBridge.textSecondary
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            width: parent.width
+                        }
+                    }
 
-                                AppButton {
-                                    text: i18nBridge.tr("action_restore", "Geri Al")
-                                    variant: "secondary"
-                                    implicitHeight: 34
-                                    onClicked: archiveViewModel.restoreProject(modelData.id)
-                                }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 8
 
-                                AppButton {
-                                    text: i18nBridge.tr("action_delete", "Kalıcı Sil")
-                                    variant: "danger"
-                                    implicitHeight: 34
-                                    onClicked: {
-                                        archiveViewRoot.pendingDeleteId = modelData.id;
-                                        archiveViewRoot.pendingDeleteTitle = modelData.title;
-                                        archiveViewRoot.confirmModalVisible = true;
-                                    }
-                                }
+                        AppButton {
+                            text: i18nBridge.tr("action_restore", "Geri Al")
+                            variant: "secondary"
+                            implicitHeight: 34
+                            onClicked: archiveViewModel.restoreProject(modelData.id)
+                        }
+
+                        AppButton {
+                            text: i18nBridge.tr("action_delete", "Kalıcı Sil")
+                            variant: "danger"
+                            implicitHeight: 34
+                            onClicked: {
+                                archiveViewRoot.pendingDeleteId = modelData.id;
+                                archiveViewRoot.pendingDeleteTitle = modelData.title;
+                                archiveViewRoot.confirmModalVisible = true;
                             }
                         }
                     }
@@ -308,7 +301,7 @@ Item {
 
         Shortcut {
             sequence: "Escape"
-            enabled: archiveViewRoot.confirmModalVisible
+            enabled: archiveViewRoot.visible && archiveViewRoot.confirmModalVisible
             onActivated: archiveViewRoot.confirmModalVisible = false
         }
 

@@ -29,6 +29,45 @@ ApplicationWindow {
         }
     }
 
+    // Ziyaret edilen sayfalar bellekte tutulur; sonraki geçişler yalnızca görünürlük değiştirir.
+    readonly property var pageSources: ({
+        "dashboard": "views/DashboardView.qml",
+        "projects": "views/ProjectsView.qml",
+        "ideas": "views/IdeasView.qml",
+        "tasks": "views/TasksView.qml",
+        "memo": "views/MemoView.qml",
+        "analytics": "views/AnalyticsView.qml",
+        "archive": "views/ArchiveView.qml",
+        "guide": "views/GuideView.qml",
+        "info": "views/InfoView.qml",
+        "settings": "views/SettingsView.qml"
+    })
+    readonly property string activePage: pageSources.hasOwnProperty(navBridge.currentPage)
+        ? navBridge.currentPage : "dashboard"
+    property var visitedPages: ({ "dashboard": true })
+
+    function markVisited(page) {
+        if (visitedPages[page] === true) return
+        // Bağların tetiklenmesi için yeni nesne atanır.
+        var next = Object.assign({}, visitedPages)
+        next[page] = true
+        visitedPages = next
+    }
+
+    // i18nBridge.tr() bağları dil değişiminde güncellenmez; sayfalar yeniden kurulur.
+    function rebuildPages() {
+        visitedPages = ({})
+        markVisited(activePage)
+    }
+
+    onActivePageChanged: markVisited(activePage)
+    Component.onCompleted: markVisited(activePage)
+
+    Connections {
+        target: i18nBridge
+        function onLanguageChanged() { Qt.callLater(appWindow.rebuildPages) }
+    }
+
     // Kısayollar: Ctrl+F, Ctrl+K, Ctrl+N
     Shortcut {
         sequence: "Ctrl+F"
@@ -62,23 +101,17 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         clip: true
 
-        Loader {
-            id: pageLoader
-            anchors.fill: parent
-            asynchronous: false
-            source: {
-                switch (navBridge.currentPage) {
-                    case "dashboard": return "views/DashboardView.qml";
-                    case "projects": return "views/ProjectsView.qml";
-                    case "ideas": return "views/IdeasView.qml";
-                    case "tasks": return "views/TasksView.qml";
-                    case "memo": return "views/MemoView.qml";
-                    case "analytics": return "views/AnalyticsView.qml";
-                    case "archive": return "views/ArchiveView.qml";
-                    case "info": return "views/InfoView.qml";
-                    case "settings": return "views/SettingsView.qml";
-                    default: return "views/DashboardView.qml";
-                }
+        Repeater {
+            model: Object.keys(appWindow.pageSources)
+
+            Loader {
+                required property string modelData
+                objectName: "pageLoader_" + modelData
+                anchors.fill: parent
+                asynchronous: false
+                active: appWindow.visitedPages[modelData] === true
+                visible: appWindow.activePage === modelData
+                source: appWindow.pageSources[modelData]
             }
         }
     }
