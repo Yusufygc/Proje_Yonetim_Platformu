@@ -175,18 +175,26 @@ def test_speech_service_when_fast_preview_should_forward_preview_params(tmp_path
             captured.update(kwargs)
             return [SimpleNamespace(text="Merhaba")]
 
-    def abort_fn() -> bool:
-        return False
-
     service = speech.SpeechToTextService(tmp_path / "m.bin")
     service._model = FakeModel()
     audio = np.ones(speech.SAMPLE_RATE * 2, dtype=np.float32) * 0.05
-    assert service.transcribe(audio, fast_preview=True, abort_callback=abort_fn) == "Merhaba"
+    assert service.transcribe(audio, fast_preview=True) == "Merhaba"
     assert captured["single_segment"] is True
     assert captured["temperature_inc"] == 0.0
     assert captured["greedy"] == {"best_of": 1}
     assert captured["audio_ctx"] == 320
-    assert captured["abort_callback"] is abort_fn
+    assert "abort_callback" not in captured
+
+
+def test_trim_silence_when_padded_with_silence_should_keep_speech_plus_margin() -> None:
+    silence = np.zeros(speech.SAMPLE_RATE * 3, dtype=np.float32)
+    voice = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.05
+    padded = np.concatenate([silence, voice, silence])
+    trimmed = speech._trim_silence(padded)
+    # 1.0 sn konuşma + baş/sonda 0.2 sn pay = 1.4 sn
+    assert trimmed.size == int(speech.SAMPLE_RATE * 1.4)
+    all_silent = np.zeros(speech.SAMPLE_RATE, dtype=np.float32)
+    assert speech._trim_silence(all_silent).size == 0
 
 
 def test_speech_service_when_low_energy_hallucination_should_be_filtered(tmp_path: Path) -> None:

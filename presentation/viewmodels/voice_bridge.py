@@ -107,6 +107,12 @@ class VoiceBridge(QObject):
         self._set_listening(False)
         self._set_processing(True)
 
+    @Slot()
+    def shutdown(self) -> None:
+        """Uygulama kapanırken aktif ses işçisini güvenli biçimde durdurur."""
+        if self._worker is not None:
+            self._worker.stop()
+
     def _set_listening(self, value: bool) -> None:
         if self._is_listening == value:
             return

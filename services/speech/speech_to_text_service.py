@@ -27,6 +27,8 @@ SAMPLE_RATE = 16000
 MIN_AUDIO_SAMPLES = int(SAMPLE_RATE * 0.3)
 SILENCE_RMS_THRESHOLD = 0.002
 _LOW_ENERGY_HALLUCINATION_RMS = 0.006
+_TRIM_BLOCK_SAMPLES = int(SAMPLE_RATE * 0.1)
+_TRIM_PAD_BLOCKS = 2
 _NON_SPEECH_RE = re.compile(r"^\s*[\[\(].*[\]\)]\s*$")
 _SILENCE_HALLUCINATIONS = frozenset({
     "altyazı m.k.",
@@ -65,8 +67,8 @@ def _windows_short_path(path: str) -> str:
 
 
 def _default_thread_count() -> int:
-    """CPU çekirdek sayısına göre makul Whisper çıkarım iş parçacığı sayısını döndürür."""
-    return min(10, max(4, (os.cpu_count() or 4) // 2))
+    """CPU çekirdek sayısına göre Qt arayüzünü boğmayan Whisper iş parçacığı sayısını döndürür."""
+    return min(8, max(4, (os.cpu_count() or 4) // 2))
 
 
 def _compute_audio_ctx(sample_count: int) -> int:
@@ -75,6 +77,23 @@ def _compute_audio_ctx(sample_count: int) -> int:
     frames = int(((duration_s + 2.5) * 50 + 63) // 64) * 64
     frames = max(320, min(1500, frames))
     return 0 if frames >= 1344 else frames
+
+
+def _trim_silence(samples: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
+    """Baş ve sondaki sessiz 0.1 sn bloklarını 0.2 sn pay bırakarak kırpar."""
+    block_count = samples.size // _TRIM_BLOCK_SAMPLES
+    if block_count == 0:
+        return samples
+    blocks = samples[: block_count * _TRIM_BLOCK_SAMPLES].reshape(block_count, _TRIM_BLOCK_SAMPLES)
+    rms_values = np.sqrt(np.mean(blocks * blocks, axis=1))
+    active = np.flatnonzero(rms_values >= SILENCE_RMS_THRESHOLD)
+    if active.size == 0:
+        return np.empty(0, dtype=np.float32)
+    start_block = max(0, int(active[0]) - _TRIM_PAD_BLOCKS)
+    end_block = min(block_count, int(active[-1]) + 1 + _TRIM_PAD_BLOCKS)
+    start = start_block * _TRIM_BLOCK_SAMPLES
+    end = min(samples.size, end_block * _TRIM_BLOCK_SAMPLES)
+    return np.ascontiguousarray(samples[start:end], dtype=np.float32)
 
 
 def _clean_segments(segments: list[Any], rms: float) -> str:
@@ -203,7 +222,6 @@ class SpeechToTextService:
         audio: npt.NDArray[np.float32],
         *,
         fast_preview: bool = False,
-        abort_callback: Callable[[], bool] | None = None,
     ) -> str:
         """16 kHz mono float32 ses dizisini metne dönüştürür; kısa/sessiz sesleri eler."""
         if self._model is None:
@@ -212,20 +230,22 @@ class SpeechToTextService:
             )
         if audio.size < MIN_AUDIO_SAMPLES:
             return ""
-        samples = np.ascontiguousarray(audio.reshape(-1), dtype=np.float32)
-        rms = float(np.sqrt(np.mean(samples * samples)))
+        raw = np.ascontiguousarray(audio.reshape(-1), dtype=np.float32)
+        trimmed = _trim_silence(raw)
+        if trimmed.size < MIN_AUDIO_SAMPLES:
+            return ""
+        rms = float(np.sqrt(np.mean(trimmed * trimmed)))
         if rms < SILENCE_RMS_THRESHOLD:
             return ""
-        return self._run_inference(samples, rms, fast_preview, abort_callback)
+        return self._run_inference(trimmed, rms, fast_preview)
 
     def _run_inference(
         self,
         samples: npt.NDArray[np.float32],
         rms: float,
         fast_preview: bool,
-        abort_callback: Callable[[], bool] | None,
     ) -> str:
-        """Çıkarımı kilit altında yürütür ve süre/karakter özetini loglar."""
+        """C++ geri çağrısı olmadan hızlı greedy çıkarım yürütür ve özeti loglar."""
         model = self._model
         if model is None:
             raise SpeechModelNotFoundError(
@@ -233,6 +253,7 @@ class SpeechToTextService:
             )
         audio_ctx = _compute_audio_ctx(samples.size)
         started_at = time.perf_counter()
+        # abort_callback geçilmez: C++ içinden Python GIL edinimi Windows'ta yarış yaratır.
         with self._transcribe_lock:
             segments = model.transcribe(
                 samples,
@@ -242,9 +263,8 @@ class SpeechToTextService:
                 suppress_blank=True,
                 suppress_nst=True,
                 single_segment=fast_preview,
-                temperature_inc=0.0 if fast_preview else 0.2,
-                greedy={"best_of": 1 if fast_preview else 5},
-                abort_callback=abort_callback,
+                temperature_inc=0.0,
+                greedy={"best_of": 1},
             )
         cleaned = _clean_segments(list(segments), rms)
         elapsed_s = time.perf_counter() - started_at

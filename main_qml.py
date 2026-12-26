@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 
     from presentation.viewmodels.navigation_bridge import NavigationBridge
     from presentation.viewmodels.update_viewmodel import UpdateViewModel
+    from presentation.viewmodels.voice_bridge import VoiceBridge
 
 logger = logging.getLogger(__name__)
 
@@ -220,10 +221,13 @@ def run_qml_app() -> int:
         return -1
 
     _schedule_startup_tasks(container, app, bridges)
+    voice_bridge = cast("VoiceBridge", bridges["voiceBridge"])
+    app.aboutToQuit.connect(voice_bridge.shutdown)
     exit_code = app.exec()
     # Fonksiyon dönerken Python yerel nesneleri belirsiz sırayla siler; motorun QApplication'dan önce,
     # arka plan işleri bittikten sonra yıkılması kapanışı belirli hale getirir.
-    QThreadPool.globalInstance().waitForDone(3000)
+    voice_bridge.shutdown()
+    QThreadPool.globalInstance().waitForDone(8000)
     del engine
     return exit_code
 
