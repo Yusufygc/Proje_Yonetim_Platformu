@@ -63,8 +63,10 @@ Item {
 
             // Bölünmüş Görünüm (Yeniden boyutlandırılabilir SplitView + Odak Modu)
             SplitView {
+                id: projectsSplit
                 anchors.fill: parent
                 orientation: Qt.Horizontal
+                clip: true
                 visible: projectsViewRoot.viewMode === "split"
 
                 handle: Rectangle {
@@ -84,11 +86,13 @@ Item {
                 // Sol Proje Listesi Paneli
                 AppCard {
                     visible: !projectsViewRoot.listCollapsed
+                    SplitView.fillWidth: false
                     SplitView.preferredWidth: projectsViewRoot.listCollapsed ? 0 : 290
                     SplitView.minimumWidth: projectsViewRoot.listCollapsed ? 0 : 235
-                    SplitView.maximumWidth: 420
+                    SplitView.maximumWidth: projectsViewRoot.listCollapsed ? 0 : Math.max(235, Math.min(420, Math.floor(projectsSplit.width * 0.40)))
                     SplitView.fillHeight: true
                     padding: 10
+                    clip: true
 
                     ListView {
                         id: projectList
@@ -97,6 +101,12 @@ Item {
                         clip: true
                         spacing: 6
                         boundsBehavior: Flickable.StopAtBounds
+
+                        property int hoveredProjectId: -1
+
+                        onVisibleChanged: {
+                            if (!visible) hoveredProjectId = -1;
+                        }
 
                         ScrollBar.vertical: AppScrollBar { }
 
@@ -109,6 +119,14 @@ Item {
                             priority: model.priority
                             progress: model.progress
                             isSelected: projectViewModel.selectedProjectId === model.projectId
+                            isHovered: projectList.hoveredProjectId === model.projectId
+                            onHoverChanged: function(hovered) {
+                                if (hovered) {
+                                    projectList.hoveredProjectId = model.projectId;
+                                } else if (projectList.hoveredProjectId === model.projectId) {
+                                    projectList.hoveredProjectId = -1;
+                                }
+                            }
                             onClicked: projectViewModel.selectProject(model.projectId)
                         }
 
@@ -144,7 +162,9 @@ Item {
                 // Sağ Proje Detay Paneli
                 ProjectDetailPanel {
                     SplitView.fillWidth: true
+                    SplitView.minimumWidth: 420
                     SplitView.fillHeight: true
+                    clip: true
                     onDeleteRequested: function(id, title) {
                         projectsViewRoot.requestDeleteProject(id, title);
                     }

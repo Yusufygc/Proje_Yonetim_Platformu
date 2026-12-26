@@ -57,11 +57,13 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignVCenter
             }
 
-            AppBadge {
+            Text {
                 text: root._countText(root.totalProjects)
-                variant: "neutral"
-                size: "sm"
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: themeBridge.textMuted
                 Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: 2
             }
         }
 
@@ -264,14 +266,14 @@ ColumnLayout {
                         id: pill
                         readonly property bool isActive: root.activeStatusFilter === modelData.key
                         readonly property int pillCount: root.statusCounts[modelData.key] !== undefined ? root.statusCounts[modelData.key] : 0
+                        visible: isActive || modelData.key === "ALL" || pillCount > 0
                         width: pillInner.implicitWidth + 20
                         height: 28
                         radius: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        color: isActive ? themeBridge.accentStart : themeBridge.surface
+                        color: isActive ? themeBridge.accentStart : (pillMouse.containsMouse ? themeBridge.surfaceAlt : "transparent")
                         border.width: 1
-                        border.color: isActive ? themeBridge.accentStart : (pillMouse.containsMouse ? themeBridge.accentStart : themeBridge.border)
-                        opacity: (!isActive && pillCount === 0 && modelData.key !== "ALL") ? 0.65 : 1.0
+                        border.color: isActive ? themeBridge.accentStart : (pillMouse.containsMouse ? themeBridge.border : "transparent")
 
                         Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
 

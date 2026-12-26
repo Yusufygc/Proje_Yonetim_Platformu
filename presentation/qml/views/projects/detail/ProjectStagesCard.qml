@@ -5,13 +5,13 @@ import "../../../components"
 import "../../../theme"
 
 // Yatay etkileşimli süreç şeridi (Pipeline Stepper).
-// Varsayılan olarak kompakt tek şerit halinde durur; yalnızca geçerli aksiyon butonları gösterilir.
-AppCard {
+// Varsayılan olarak kompakt tek şerit halinde durur; tüm aşamalar bitmişse tek satırlık özete daralır.
+Item {
     id: root
-    padding: 12
-    implicitHeight: mainCol.implicitHeight + 24
+    implicitHeight: mainCol.implicitHeight
 
     property bool detailsOpen: false
+    property bool stripExpanded: false
     property int inspectedIndex: -1
 
     readonly property var stages: projectViewModel && projectViewModel.selectedStages ? projectViewModel.selectedStages : []
@@ -22,6 +22,7 @@ AppCard {
         }
         return count;
     }
+    readonly property bool allCompleted: stages.length > 0 && doneCount === stages.length
     readonly property int activeIndex: {
         for (var i = 0; i < stages.length; i++) {
             if (_isActive(stages[i].status)) return i;
@@ -75,12 +76,13 @@ AppCard {
         function onSelectedProjectChanged() {
             root.inspectedIndex = -1;
             root.detailsOpen = false;
+            root.stripExpanded = false;
         }
     }
 
     ColumnLayout {
         id: mainCol
-        anchors.fill: parent
+        width: parent.width
         spacing: 10
 
         // Üst satır: özet bilgisi + yalnızca geçerli tek birincil aksiyon + detay aç/kapat
@@ -114,7 +116,7 @@ AppCard {
             }
 
             AppBadge {
-                visible: root.stages.length > 0 && root.doneCount === root.stages.length
+                visible: root.allCompleted
                 text: i18nBridge.tr("stage_all_completed", "Tüm aşamalar tamamlandı")
                 variant: "success"
                 showDot: true
@@ -156,6 +158,23 @@ AppCard {
             }
 
             AppButton {
+                visible: root.allCompleted
+                variant: "ghost"
+                iconName: root.stripExpanded ? "chevron-up" : "chevron-down"
+                iconSize: 14
+                text: root.stripExpanded
+                    ? i18nBridge.tr("stage_hide_strip", "Aşamaları Gizle")
+                    : i18nBridge.tr("stage_show_strip", "Aşamaları Göster")
+                implicitHeight: 28
+                onClicked: {
+                    root.stripExpanded = !root.stripExpanded;
+                    if (!root.stripExpanded) root.detailsOpen = false;
+                }
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            AppButton {
+                visible: !root.allCompleted && root.stages.length > 0
                 variant: "ghost"
                 iconName: root.detailsOpen ? "chevron-up" : "chevron-down"
                 iconSize: 14
@@ -171,7 +190,7 @@ AppCard {
             Layout.fillWidth: true
             Layout.preferredHeight: 42
             spacing: 0
-            visible: root.stages.length > 0
+            visible: root.stages.length > 0 && (!root.allCompleted || root.stripExpanded)
 
             Repeater {
                 model: root.stages
@@ -302,7 +321,7 @@ AppCard {
             color: themeBridge.surfaceAlt
             border.width: 1
             border.color: themeBridge.border
-            visible: root.detailsOpen && root.inspectedStage !== null
+            visible: root.detailsOpen && root.inspectedStage !== null && (!root.allCompleted || root.stripExpanded)
 
             RowLayout {
                 id: inspectorRow

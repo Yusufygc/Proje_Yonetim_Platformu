@@ -4,33 +4,88 @@ import QtQuick.Layouts 1.15
 import "../../../components"
 import "../../../theme"
 
-// Kompakt proje başlığı, eylem menüsü, meta rozetler ve sağa hizalı ilerleme çubuğu.
+// Sade proje başlığı ve eylem menüsü (durum, öncelik ve ilerleme sol listede gösterilir).
 ColumnLayout {
     id: root
 
     property var project: ({})
     signal deleteRequested(int projectId, string projectTitle)
 
-    spacing: 8
+    spacing: 4
 
-    // Satır 1: Başlık + Düzenle + Taşma Menüsü (Arşivle / Sil)
+    // Başlık (+ tekrarlanmayan sağlık/tür rozetleri) + Düzenle + Taşma Menüsü (Arşivle / Sil)
     RowLayout {
         Layout.fillWidth: true
         spacing: 12
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 4
 
-            Text {
+            Flow {
+                id: titleFlow
                 Layout.fillWidth: true
-                text: root.project.title || ""
-                font.pixelSize: Theme.typography.sizeH1 - 2
-                font.weight: Theme.typography.weightBold
-                color: themeBridge.textPrimary
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                spacing: 8
+
+                Text {
+                    id: titleText
+                    width: Math.min(implicitWidth, titleFlow.width)
+                    text: root.project.title || ""
+                    font.pixelSize: Theme.typography.sizeH1 - 2
+                    font.weight: Theme.typography.weightBold
+                    color: themeBridge.textPrimary
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+
+                AppBadge {
+                    visible: (root.project.health || "") !== "" && root.project.health !== "UNKNOWN"
+                    y: titleText.lineCount === 1 ? Math.max(0, Math.round((titleText.height - height) / 2)) : 0
+                    text: {
+                        switch (root.project.health) {
+                            case "GOOD": return i18nBridge.tr("health_good", "Yolunda");
+                            case "AT_RISK": return i18nBridge.tr("health_at_risk", "Riskli");
+                            case "BLOCKED": return i18nBridge.tr("health_blocked", "Tıkandı");
+                            default: return i18nBridge.tr("health_unknown", "Belirsiz");
+                        }
+                    }
+                    variant: {
+                        switch (root.project.health) {
+                            case "GOOD": return "success";
+                            case "AT_RISK": return "warning";
+                            case "BLOCKED": return "danger";
+                            default: return "neutral";
+                        }
+                    }
+                    showDot: true
+                    size: "sm"
+                }
+
+                AppBadge {
+                    visible: (root.project.project_type || "") !== ""
+                    y: titleText.lineCount === 1 ? Math.max(0, Math.round((titleText.height - height) / 2)) : 0
+                    text: {
+                        var pt = (root.project.project_type || "").toUpperCase();
+                        switch (pt) {
+                            case "SOFTWARE": case "YAZILIM": return i18nBridge.tr("project_type_software", "Yazılım");
+                            case "EDUCATION": case "EGITIM": case "EĞİTİM": return i18nBridge.tr("project_type_education", "Eğitim");
+                            case "RESEARCH": case "ARASTIRMA": case "ARAŞTIRMA": return i18nBridge.tr("project_type_research", "Araştırma");
+                            case "DESIGN": case "TASARIM": return i18nBridge.tr("project_type_design", "Tasarım");
+                            case "INTERNAL": case "IC ARAC": case "İÇ ARAÇ": return i18nBridge.tr("project_type_internal", "İç araç");
+                            case "CLIENT": case "MUSTERI": case "MÜŞTERİ İŞİ": return i18nBridge.tr("project_type_client", "Müşteri işi");
+                            case "EXPERIMENTAL": case "DENEYSEL": return i18nBridge.tr("project_type_experimental", "Deneysel");
+                            case "WEB": return "Web";
+                            case "MOBILE": return "Mobil";
+                            case "DESKTOP": return "Masaüstü";
+                            case "CLI": return "CLI";
+                            case "OTHER": case "DIGER": case "DİĞER": return i18nBridge.tr("project_type_other", "Diğer");
+                            default: return root.project.project_type || "";
+                        }
+                    }
+                    variant: "neutral"
+                    size: "sm"
+                }
             }
 
             Text {
@@ -39,8 +94,9 @@ ColumnLayout {
                 text: root.project.description || ""
                 font.pixelSize: 12
                 color: themeBridge.textSecondary
+                wrapMode: Text.WordWrap
                 elide: Text.ElideRight
-                maximumLineCount: 1
+                maximumLineCount: 2
             }
         }
 
@@ -155,97 +211,6 @@ ColumnLayout {
                     }
                 }
             }
-        }
-    }
-
-    // Satır 2: Meta rozetleri ve sağa yaslı ilerleme çubuğu
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-
-        StatusIndicator {
-            status: root.project.status || "PLANNED"
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        AppBadge {
-            text: {
-                switch (root.project.priority) {
-                    case "CRITICAL": return i18nBridge.tr("priority_critical", "Kritik");
-                    case "HIGH": return i18nBridge.tr("priority_high", "Yüksek");
-                    case "LOW": return i18nBridge.tr("priority_low", "Düşük");
-                    default: return i18nBridge.tr("priority_medium", "Orta");
-                }
-            }
-            variant: {
-                switch (root.project.priority) {
-                    case "CRITICAL": return "danger";
-                    case "HIGH": return "warning";
-                    case "LOW": return "neutral";
-                    default: return "accent";
-                }
-            }
-            showDot: true
-            size: "sm"
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        AppBadge {
-            visible: (root.project.health || "") !== ""
-            text: {
-                switch (root.project.health) {
-                    case "GOOD": return i18nBridge.tr("health_good", "Yolunda");
-                    case "AT_RISK": return i18nBridge.tr("health_at_risk", "Riskli");
-                    case "BLOCKED": return i18nBridge.tr("health_blocked", "Tıkandı");
-                    default: return i18nBridge.tr("health_unknown", "Belirsiz");
-                }
-            }
-            variant: {
-                switch (root.project.health) {
-                    case "GOOD": return "success";
-                    case "AT_RISK": return "warning";
-                    case "BLOCKED": return "danger";
-                    default: return "neutral";
-                }
-            }
-            showDot: true
-            size: "sm"
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        AppBadge {
-            visible: (root.project.project_type || "") !== ""
-            text: {
-                var pt = (root.project.project_type || "").toUpperCase();
-                switch (pt) {
-                    case "SOFTWARE": case "YAZILIM": return i18nBridge.tr("project_type_software", "Yazılım");
-                    case "EDUCATION": case "EGITIM": case "EĞİTİM": return i18nBridge.tr("project_type_education", "Eğitim");
-                    case "RESEARCH": case "ARASTIRMA": case "ARAŞTIRMA": return i18nBridge.tr("project_type_research", "Araştırma");
-                    case "DESIGN": case "TASARIM": return i18nBridge.tr("project_type_design", "Tasarım");
-                    case "INTERNAL": case "IC ARAC": case "İÇ ARAÇ": return i18nBridge.tr("project_type_internal", "İç araç");
-                    case "CLIENT": case "MUSTERI": case "MÜŞTERİ İŞİ": return i18nBridge.tr("project_type_client", "Müşteri işi");
-                    case "EXPERIMENTAL": case "DENEYSEL": return i18nBridge.tr("project_type_experimental", "Deneysel");
-                    case "WEB": return "Web";
-                    case "MOBILE": return "Mobil";
-                    case "DESKTOP": return "Masaüstü";
-                    case "CLI": return "CLI";
-                    case "OTHER": case "DIGER": case "DİĞER": return i18nBridge.tr("project_type_other", "Diğer");
-                    default: return root.project.project_type || "";
-                }
-            }
-            variant: "neutral"
-            size: "sm"
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        Item { Layout.fillWidth: true }
-
-        AppProgressBar {
-            value: root.project.progress || 0
-            showLabel: true
-            barHeight: 6
-            implicitWidth: 120
-            Layout.alignment: Qt.AlignVCenter
         }
     }
 }

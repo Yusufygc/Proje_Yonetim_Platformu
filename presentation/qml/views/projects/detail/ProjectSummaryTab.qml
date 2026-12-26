@@ -4,7 +4,7 @@ import QtQuick.Layouts 1.15
 import "../../../components"
 import "../../../theme"
 
-// Zenginleştirilmiş 2 sütunlu proje brifingi (Özet sekmesi).
+// Sade ve ferah proje brifingi (Özet sekmesi).
 ScrollView {
     id: root
 
@@ -14,6 +14,13 @@ ScrollView {
     readonly property var summary: projectViewModel && projectViewModel.selectedTaskSummary
         ? projectViewModel.selectedTaskSummary
         : ({ "total": 0, "done": 0, "in_progress": 0, "blocked": 0, "todo": 0 })
+    readonly property bool hasLongDescription: (root.project.description || "").length > 120
+    readonly property bool hasProblem: (root.project.problem_statement || "").trim() !== ""
+    readonly property bool hasAudience: (root.project.target_audience || "").trim() !== ""
+    readonly property bool hasSchedule: (root.project.start_date || "") !== "" || (root.project.target_date || "") !== ""
+    readonly property bool hasLinks: (root.project.github_repo || "") !== "" || (root.project.local_path || "") !== ""
+    readonly property bool hasLeftContent: hasLongDescription || hasProblem || hasAudience
+    readonly property bool hasMissingDetails: !hasProblem || !hasAudience || !hasSchedule
 
     contentWidth: availableWidth
     clip: true
@@ -21,22 +28,24 @@ ScrollView {
     ScrollBar.vertical: AppScrollBar { }
 
     GridLayout {
-        width: root.availableWidth - (root.contentHeight > root.height ? 12 : 0)
-        columns: width >= 540 ? 2 : 1
+        width: Math.max(0, root.availableWidth - (root.contentHeight > root.height ? 12 : 0))
+        columns: (root.hasLeftContent && width >= 540) ? 2 : 1
         columnSpacing: Theme.spacing.xl
         rowSpacing: Theme.spacing.lg
 
-        // Sol Sütun: Kapsam, Problem ve Hedef Kitle
+        // Sol Sütun: Yalnızca dolu olan kapsam alanları gösterilir
         ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
             spacing: Theme.spacing.lg
+            visible: root.hasLeftContent
 
-            // Açıklama
+            // Uzun açıklama (kısası başlık altında zaten görünüyor)
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
+                visible: root.hasLongDescription
 
                 Text {
                     text: i18nBridge.tr("section_description", "AÇIKLAMA")
@@ -47,11 +56,9 @@ ScrollView {
 
                 Text {
                     Layout.fillWidth: true
-                    text: (root.project.description || "") !== ""
-                        ? root.project.description
-                        : i18nBridge.tr("summary_empty_meta", "Henüz belirtilmedi")
+                    text: root.project.description || ""
                     font.pixelSize: Theme.typography.sizeBody
-                    color: (root.project.description || "") !== "" ? themeBridge.textPrimary : themeBridge.textMuted
+                    color: themeBridge.textPrimary
                     wrapMode: Text.WordWrap
                     lineHeight: 1.4
                 }
@@ -62,12 +69,14 @@ ScrollView {
                 height: 1
                 color: themeBridge.border
                 opacity: 0.6
+                visible: root.hasLongDescription && (root.hasProblem || root.hasAudience)
             }
 
             // Problem Tanımı
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
+                visible: root.hasProblem
 
                 Text {
                     text: i18nBridge.tr("summary_problem_label", "Problem Tanımı").toUpperCase()
@@ -78,11 +87,9 @@ ScrollView {
 
                 Text {
                     Layout.fillWidth: true
-                    text: (root.project.problem_statement || "") !== ""
-                        ? root.project.problem_statement
-                        : i18nBridge.tr("summary_empty_meta", "Henüz belirtilmedi")
+                    text: root.project.problem_statement || ""
                     font.pixelSize: Theme.typography.sizeBody
-                    color: (root.project.problem_statement || "") !== "" ? themeBridge.textSecondary : themeBridge.textMuted
+                    color: themeBridge.textSecondary
                     wrapMode: Text.WordWrap
                     lineHeight: 1.4
                 }
@@ -93,12 +100,14 @@ ScrollView {
                 height: 1
                 color: themeBridge.border
                 opacity: 0.6
+                visible: root.hasProblem && root.hasAudience
             }
 
             // Hedef Kitle
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
+                visible: root.hasAudience
 
                 Text {
                     text: i18nBridge.tr("summary_audience_label", "Hedef Kitle").toUpperCase()
@@ -109,28 +118,26 @@ ScrollView {
 
                 Text {
                     Layout.fillWidth: true
-                    text: (root.project.target_audience || "") !== ""
-                        ? root.project.target_audience
-                        : i18nBridge.tr("summary_empty_meta", "Henüz belirtilmedi")
+                    text: root.project.target_audience || ""
                     font.pixelSize: Theme.typography.sizeBody
-                    color: (root.project.target_audience || "") !== "" ? themeBridge.textSecondary : themeBridge.textMuted
+                    color: themeBridge.textSecondary
                     wrapMode: Text.WordWrap
                     lineHeight: 1.4
                 }
             }
         }
 
-        // Sağ Sütun: Görev Özeti, Takvim ve Hızlı Bağlantılar
+        // Sağ Sütun: Görev Özeti, Takvim, Hızlı Bağlantılar ve Eksik Bilgi Ekleme
         ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
             spacing: Theme.spacing.lg
 
-            // Görev Özeti Kartı (surfaceAlt ayrımı)
+            // Görev Özeti Kartı (ferah surfaceAlt ayrımı)
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: breakdownCol.implicitHeight + 24
+                implicitHeight: breakdownCol.implicitHeight + 32
                 radius: Theme.radius.medium
                 color: themeBridge.surfaceAlt
                 border.width: 1
@@ -139,8 +146,8 @@ ScrollView {
                 ColumnLayout {
                     id: breakdownCol
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 10
+                    anchors.margins: 16
+                    spacing: 12
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -228,10 +235,11 @@ ScrollView {
                 }
             }
 
-            // Takvim Bilgisi
+            // Takvim Bilgisi (yalnızca doluysa)
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
+                visible: root.hasSchedule
 
                 Text {
                     text: i18nBridge.tr("summary_schedule_label", "Takvim").toUpperCase()
@@ -246,14 +254,16 @@ ScrollView {
 
                     Column {
                         spacing: 2
+                        visible: (root.project.start_date || "") !== ""
                         Text { text: i18nBridge.tr("summary_start_date", "Başlangıç"); font.pixelSize: 11; color: themeBridge.textMuted }
-                        Text { text: (root.project.start_date || "") !== "" ? root.project.start_date : "—"; font.pixelSize: 13; font.weight: Font.Medium; color: themeBridge.textPrimary }
+                        Text { text: root.project.start_date || ""; font.pixelSize: 13; font.weight: Font.Medium; color: themeBridge.textPrimary }
                     }
 
                     Column {
                         spacing: 2
+                        visible: (root.project.target_date || "") !== ""
                         Text { text: i18nBridge.tr("summary_target_date", "Hedef / Bitiş"); font.pixelSize: 11; color: themeBridge.textMuted }
-                        Text { text: (root.project.target_date || "") !== "" ? root.project.target_date : "—"; font.pixelSize: 13; font.weight: Font.Medium; color: themeBridge.textPrimary }
+                        Text { text: root.project.target_date || ""; font.pixelSize: 13; font.weight: Font.Medium; color: themeBridge.textPrimary }
                     }
                 }
             }
@@ -262,7 +272,7 @@ ScrollView {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                visible: (root.project.github_repo || "") !== "" || (root.project.local_path || "") !== ""
+                visible: root.hasLinks
 
                 Text {
                     text: i18nBridge.tr("summary_links_label", "Hızlı Bağlantılar").toUpperCase()
@@ -295,6 +305,18 @@ ScrollView {
                         onClicked: projectSubitemsViewModel.openUrlOrPath(root.project.local_path)
                     }
                 }
+            }
+
+            // Boş alanlar için tek satır sakin çağrı
+            AppButton {
+                visible: root.hasMissingDetails
+                variant: "ghost"
+                iconName: "pencil"
+                iconSize: 13
+                text: i18nBridge.tr("summary_add_details_cta", "Problem tanımı, hedef kitle veya takvim ekle")
+                implicitHeight: 30
+                Layout.alignment: Qt.AlignLeft
+                onClicked: projectViewModel.openEditDialog(root.project.id)
             }
         }
     }

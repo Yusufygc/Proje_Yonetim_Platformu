@@ -5,8 +5,10 @@ import "../../components"
 import "../../theme"
 import "detail"
 
-Item {
+AppCard {
     id: detailRoot
+    padding: 20
+    clip: true
 
     readonly property var p: projectViewModel.selectedProject
     readonly property bool hasProject: projectViewModel.selectedProjectId !== 0 && p && p.title !== undefined
@@ -44,14 +46,10 @@ Item {
         }
     }
 
-    // Tam Yükseklikli Proje Detay Düzeni (iç içe ScrollView yok)
+    // Tam Yükseklikli Tek Kart Proje Detay Düzeni (kutu içi kutu yok)
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.spacing.lg
-        anchors.rightMargin: 4
-        anchors.topMargin: 4
-        anchors.bottomMargin: 0
-        spacing: Theme.spacing.md
+        spacing: 14
         visible: detailRoot.hasProject
 
         ProjectHeader {
@@ -60,6 +58,13 @@ Item {
             onDeleteRequested: function(id, title) {
                 detailRoot.deleteRequested(id, title);
             }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: themeBridge.border
+            opacity: 0.6
         }
 
         ProjectStagesCard {
@@ -73,10 +78,10 @@ Item {
         }
 
         // Aktif sekme kalan tüm dikey alanı kullanır ve kendi scroll'unu yönetir
-        AppCard {
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            padding: 14
+            clip: true
 
             ProjectSummaryTab {
                 anchors.fill: parent
