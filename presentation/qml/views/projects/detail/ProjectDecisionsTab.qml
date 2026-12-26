@@ -95,22 +95,32 @@ ColumnLayout {
 
                             AppButton {
                                 iconName: "pencil"
-                                btnVariant: "secondary"
-                                implicitWidth: 22
-                                implicitHeight: 22
+                                iconSize: 14
+                                btnVariant: "ghost"
+                                implicitWidth: 28
+                                implicitHeight: 28
                                 Layout.alignment: Qt.AlignTop
                                 onClicked: root.editRequested(modelData)
+
+                                ToolTip.visible: hovered
+                                ToolTip.text: i18nBridge.tr("action_edit", "Düzenle")
+                                ToolTip.delay: 350
                             }
 
                             // Backend karar silmez, "İptal Edildi" durumuna alır
                             AppButton {
                                 iconName: "x"
-                                btnVariant: "secondary"
-                                implicitWidth: 22
-                                implicitHeight: 22
+                                iconSize: 14
+                                btnVariant: "ghost"
+                                implicitWidth: 28
+                                implicitHeight: 28
                                 visible: modelData.status !== "CANCELLED"
                                 Layout.alignment: Qt.AlignTop
                                 onClicked: projectSubitemsViewModel.deleteDecision(modelData.id)
+
+                                ToolTip.visible: hovered
+                                ToolTip.text: i18nBridge.tr("status_cancelled", "İptal Edildi")
+                                ToolTip.delay: 350
                             }
                         }
 

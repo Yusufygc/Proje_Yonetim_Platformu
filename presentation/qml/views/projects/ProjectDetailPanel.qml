@@ -12,115 +12,121 @@ Item {
     readonly property bool hasProject: projectViewModel.selectedProjectId !== 0 && p && p.title !== undefined
     property int currentTab: 0
 
+    signal deleteRequested(int projectId, string projectTitle)
+
     // Boş Durum (Proje Seçilmemişken)
-    Column {
+    ColumnLayout {
         anchors.centerIn: parent
-        spacing: 12
+        spacing: Theme.spacing.md
         visible: !detailRoot.hasProject
 
         AppIcon {
-            anchors.horizontalCenter: parent.horizontalCenter
+            Layout.alignment: Qt.AlignHCenter
             name: "folder"
-            size: 36
+            size: 40
             color: themeBridge.textMuted
         }
 
         Text {
-            anchors.horizontalCenter: parent.horizontalCenter
+            Layout.alignment: Qt.AlignHCenter
             text: i18nBridge.tr("detail_empty_message", "Bir proje seçin veya yeni proje oluşturun")
-            font.pixelSize: 14
+            font.pixelSize: Theme.typography.sizeBody
             color: themeBridge.textMuted
             horizontalAlignment: Text.AlignHCenter
         }
+
+        AppButton {
+            Layout.alignment: Qt.AlignHCenter
+            variant: "primary"
+            iconName: "plus"
+            text: i18nBridge.tr("projects_new_btn", "Yeni Proje")
+            onClicked: projectViewModel.openCreateDialog()
+        }
     }
 
-    // Proje Detay İçeriği
-    // Proje Detay İçeriği
-    ScrollView {
-        id: detailScroll
+    // Tam Yükseklikli Proje Detay Düzeni (iç içe ScrollView yok)
+    ColumnLayout {
         anchors.fill: parent
+        anchors.leftMargin: Theme.spacing.lg
+        anchors.rightMargin: 4
+        anchors.topMargin: 4
+        anchors.bottomMargin: 0
+        spacing: Theme.spacing.md
         visible: detailRoot.hasProject
-        contentWidth: availableWidth
-        clip: true
 
-        ScrollBar.vertical: AppScrollBar {
-            id: detailScrollBar
+        ProjectHeader {
+            Layout.fillWidth: true
+            project: detailRoot.p
+            onDeleteRequested: function(id, title) {
+                detailRoot.deleteRequested(id, title);
+            }
         }
 
-        Column {
-            width: parent.width
-            padding: 24
-            spacing: 16
+        ProjectStagesCard {
+            Layout.fillWidth: true
+        }
 
-            ProjectHeader {
-                width: parent.width - 48
+        ProjectTabBar {
+            Layout.fillWidth: true
+            currentTab: detailRoot.currentTab
+            onTabSelected: function(index) { detailRoot.currentTab = index; }
+        }
+
+        // Aktif sekme kalan tüm dikey alanı kullanır ve kendi scroll'unu yönetir
+        AppCard {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            padding: 14
+
+            ProjectSummaryTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 0
                 project: detailRoot.p
+                onOpenTasksRequested: detailRoot.currentTab = 1
             }
 
-            ProjectStagesCard {
-                width: parent.width - 48
+            ProjectTasksTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 1
             }
 
-            ProjectTabBar {
-                width: parent.width - 48
-                currentTab: detailRoot.currentTab
-                onTabSelected: function(index) { detailRoot.currentTab = index }
+            ProjectDecisionsTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 2
+                onAddRequested: decisionDialog.open()
+                onEditRequested: function(item) { decisionDialog.open(item); }
             }
 
-            // Sekme İçerikleri
-            AppCard {
-                width: parent.width - 48
-                height: detailRoot.currentTab === 0 ? 120 : 420
+            ProjectNotesTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 3
+                onAddRequested: noteDialog.open()
+                onEditRequested: function(item) { noteDialog.open(item); }
+            }
 
-                ProjectSummaryTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 0
-                    project: detailRoot.p
-                }
+            ProjectResourcesTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 4
+                onAddRequested: resourceDialog.open()
+                onEditRequested: function(item) { resourceDialog.open(item); }
+            }
 
-                ProjectTasksTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 1
-                }
+            ProjectOutputsTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 5
+                onAddRequested: outputDialog.open()
+            }
 
-                ProjectDecisionsTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 2
-                    onAddRequested: decisionDialog.open()
-                    onEditRequested: function(item) { decisionDialog.open(item) }
-                }
-
-                ProjectNotesTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 3
-                    onAddRequested: noteDialog.open()
-                    onEditRequested: function(item) { noteDialog.open(item) }
-                }
-
-                ProjectResourcesTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 4
-                    onAddRequested: resourceDialog.open()
-                    onEditRequested: function(item) { resourceDialog.open(item) }
-                }
-
-                ProjectOutputsTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 5
-                    onAddRequested: outputDialog.open()
-                }
-
-                ProjectActivityTab {
-                    anchors.fill: parent
-                    visible: detailRoot.currentTab === 6
-                }
+            ProjectActivityTab {
+                anchors.fill: parent
+                visible: detailRoot.currentTab === 6
             }
         }
     }
 
-    // Modal diyaloglar tüm ekranı kaplamak için panelin üst öğesine bağlanır.
-    ProjectOutputDialog { id: outputDialog; host: detailRoot.parent ? detailRoot.parent : detailRoot }
-    ProjectDecisionDialog { id: decisionDialog; host: detailRoot.parent ? detailRoot.parent : detailRoot }
-    ProjectNoteDialog { id: noteDialog; host: detailRoot.parent ? detailRoot.parent : detailRoot }
-    ProjectResourceDialog { id: resourceDialog; host: detailRoot.parent ? detailRoot.parent : detailRoot }
+    // Modal diyaloglar tüm ekranı kaplamak için üst kabuğa bağlanır
+    ProjectOutputDialog { id: outputDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
+    ProjectDecisionDialog { id: decisionDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
+    ProjectNoteDialog { id: noteDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
+    ProjectResourceDialog { id: resourceDialog; host: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot }
 }

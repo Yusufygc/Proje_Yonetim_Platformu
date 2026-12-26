@@ -93,26 +93,41 @@ ColumnLayout {
 
                             AppButton {
                                 iconName: "external-link"
-                                btnVariant: "secondary"
-                                implicitWidth: 22
-                                implicitHeight: 22
+                                iconSize: 14
+                                btnVariant: "ghost"
+                                implicitWidth: 28
+                                implicitHeight: 28
                                 onClicked: projectSubitemsViewModel.openUrlOrPath(modelData.url)
+
+                                ToolTip.visible: hovered
+                                ToolTip.text: i18nBridge.tr("summary_links_label", "Hızlı Bağlantılar")
+                                ToolTip.delay: 350
                             }
 
                             AppButton {
                                 iconName: "pencil"
-                                btnVariant: "secondary"
-                                implicitWidth: 22
-                                implicitHeight: 22
+                                iconSize: 14
+                                btnVariant: "ghost"
+                                implicitWidth: 28
+                                implicitHeight: 28
                                 onClicked: root.editRequested(modelData)
+
+                                ToolTip.visible: hovered
+                                ToolTip.text: i18nBridge.tr("action_edit", "Düzenle")
+                                ToolTip.delay: 350
                             }
 
                             AppButton {
                                 iconName: "trash-2"
-                                btnVariant: "secondary"
-                                implicitWidth: 22
-                                implicitHeight: 22
+                                iconSize: 14
+                                btnVariant: "ghost"
+                                implicitWidth: 28
+                                implicitHeight: 28
                                 onClicked: projectSubitemsViewModel.deleteResource(modelData.id)
+
+                                ToolTip.visible: hovered
+                                ToolTip.text: i18nBridge.tr("action_delete", "Sil")
+                                ToolTip.delay: 350
                             }
                         }
 

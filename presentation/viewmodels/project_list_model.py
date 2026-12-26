@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from PySide6.QtCore import (
+    Property,
     QAbstractListModel,
     QByteArray,
     QModelIndex,
@@ -15,10 +16,25 @@ from PySide6.QtCore import (
     Slot,
 )
 
-from core.text_normalization import normalize_search_text
+from core.text_normalization import normalize_search_text, turkish_lower
 from domain.models.project import Project
 
 logger = logging.getLogger(__name__)
+
+_PRIORITY_RANK: dict[str, int] = {
+    "CRITICAL": 0,
+    "HIGH": 1,
+    "MEDIUM": 2,
+    "LOW": 3,
+}
+_STATUS_KEYS: tuple[str, ...] = (
+    "ACTIVE",
+    "PLANNED",
+    "ON_HOLD",
+    "BLOCKED",
+    "COMPLETED",
+    "CANCELLED",
+)
 
 
 class ProjectListModel(QAbstractListModel):
@@ -36,8 +52,10 @@ class ProjectListModel(QAbstractListModel):
     GithubRepoRole = Qt.ItemDataRole.UserRole + 10
     LocalPathRole = Qt.ItemDataRole.UserRole + 11
     IsArchivedRole = Qt.ItemDataRole.UserRole + 12
+    StartDateRole = Qt.ItemDataRole.UserRole + 13
 
     countChanged = Signal()
+    sortByChanged = Signal()
 
     def __init__(self, parent: Optional[Any] = None) -> None:
         super().__init__(parent=parent)
@@ -45,6 +63,7 @@ class ProjectListModel(QAbstractListModel):
         self._filtered_projects: list[Project] = []
         self._search_query: str = ""
         self._status_filter: str = "ALL"
+        self._sort_key: str = "default"
 
     def roleNames(self) -> dict[int, QByteArray]:
         return {
@@ -60,7 +79,30 @@ class ProjectListModel(QAbstractListModel):
             self.GithubRepoRole: QByteArray(b"githubRepo"),
             self.LocalPathRole: QByteArray(b"localPath"),
             self.IsArchivedRole: QByteArray(b"isArchived"),
+            self.StartDateRole: QByteArray(b"startDate"),
         }
+
+    @Property(int, notify=countChanged)
+    def count(self) -> int:
+        return len(self._filtered_projects)
+
+    @Property(int, notify=countChanged)
+    def totalCount(self) -> int:
+        return len(self._all_projects)
+
+    @Property(str, notify=sortByChanged)
+    def sortBy(self) -> str:
+        return self._sort_key
+
+    @Property("QVariantMap", notify=countChanged)
+    def statusCounts(self) -> dict[str, int]:
+        counts: dict[str, int] = {"ALL": len(self._all_projects)}
+        for key in _STATUS_KEYS:
+            counts[key] = 0
+        for proj in self._all_projects:
+            status = _enum_text(proj.status)
+            counts[status] = counts.get(status, 0) + 1
+        return counts
 
     def rowCount(self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()) -> int:
         return len(self._filtered_projects)
@@ -91,21 +133,24 @@ class ProjectListModel(QAbstractListModel):
         self._status_filter = status
         self._apply_filter()
 
+    @Slot(str)
+    def setSortBy(self, sort_key: str) -> None:
+        if self._sort_key == sort_key:
+            return
+        self._sort_key = sort_key
+        self.sortByChanged.emit()
+        self._apply_filter()
+
     def _apply_filter(self) -> None:
         self.beginResetModel()
-        filtered: list[Project] = []
-        for p in self._all_projects:
-            if not self._matches_filter(p):
-                continue
-            filtered.append(p)
-        self._filtered_projects = filtered
+        filtered = [p for p in self._all_projects if self._matches_filter(p)]
+        self._filtered_projects = _sort_projects(filtered, self._sort_key)
         self.endResetModel()
         self.countChanged.emit()
 
     def _matches_filter(self, project: Project) -> bool:
         if self._status_filter != "ALL":
-            p_status = str(project.status.value if hasattr(project.status, "value") else project.status)
-            if p_status != self._status_filter:
+            if _enum_text(project.status) != self._status_filter:
                 return False
         if not self._search_query:
             return True
@@ -120,6 +165,23 @@ def _enum_text(value: Any) -> str:
     return str(value.value if hasattr(value, "value") else value)
 
 
+def _sort_projects(projects: list[Project], sort_key: str) -> list[Project]:
+    """Seçilen sıralama anahtarına göre projelerin yeni sıralı listesini döndürür."""
+    if sort_key == "priority":
+        return sorted(
+            projects,
+            key=lambda p: (_PRIORITY_RANK.get(_enum_text(p.priority), 99), turkish_lower(p.title)),
+        )
+    if sort_key == "progress_desc":
+        return sorted(
+            projects,
+            key=lambda p: (-int(p.progress_percent or 0), turkish_lower(p.title)),
+        )
+    if sort_key == "title_asc":
+        return sorted(projects, key=lambda p: turkish_lower(p.title))
+    return projects
+
+
 # Rol → alan çıkarıcı tablosu: yeni rol eklemek tek satırdır, if zinciri büyümez.
 _FIELD_EXTRACTORS: dict[int, Callable[[Project], Any]] = {
     ProjectListModel.IdRole: lambda p: p.id,
@@ -130,7 +192,8 @@ _FIELD_EXTRACTORS: dict[int, Callable[[Project], Any]] = {
     ProjectListModel.HealthRole: lambda p: _enum_text(p.health),
     ProjectListModel.ProgressRole: lambda p: int(p.progress_percent or 0),
     ProjectListModel.ProjectTypeRole: lambda p: p.project_type or "",
-    ProjectListModel.TargetDateRole: lambda p: p.start_date.strftime("%d.%m.%Y") if p.start_date else "",
+    ProjectListModel.StartDateRole: lambda p: p.start_date.strftime("%d.%m.%Y") if p.start_date else "",
+    ProjectListModel.TargetDateRole: lambda p: p.completed_at.strftime("%d.%m.%Y") if p.completed_at else "",
     ProjectListModel.GithubRepoRole: lambda p: p.github_url or "",
     ProjectListModel.LocalPathRole: lambda p: p.docs_url or "",
     ProjectListModel.IsArchivedRole: lambda p: bool(p.is_archived),

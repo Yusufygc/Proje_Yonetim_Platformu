@@ -87,18 +87,27 @@ ColumnLayout {
         ScrollBar.vertical: AppScrollBar { }
 
         delegate: Rectangle {
-            width: projectTasksList.width - 14
-            height: 38
-            radius: 6
-            color: themeBridge.surfaceAlt
+            width: projectTasksList.width - (projectTasksList.contentHeight > projectTasksList.height ? 12 : 2)
+            height: 42
+            radius: Theme.radius.small
+            color: modelData.has_children ? themeBridge.surfaceRaised : themeBridge.surfaceAlt
             border.color: themeBridge.border
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: (modelData.parent_id > 0 ? 24 : 10)
-                anchors.rightMargin: 10
+                anchors.leftMargin: (modelData.level || 0) * 18 + 10
+                anchors.rightMargin: 8
                 spacing: 8
+
+                // Alt görev oku
+                AppIcon {
+                    visible: (modelData.level || 0) > 0
+                    name: "corner-down-right"
+                    size: 13
+                    color: themeBridge.textMuted
+                    Layout.alignment: Qt.AlignVCenter
+                }
 
                 // Durum Checkbox'ı
                 Rectangle {
@@ -108,6 +117,7 @@ ColumnLayout {
                     color: modelData.is_done ? themeBridge.success : "transparent"
                     border.color: modelData.is_done ? themeBridge.success : themeBridge.border
                     border.width: 1.5
+                    Layout.alignment: Qt.AlignVCenter
 
                     AppIcon {
                         anchors.centerIn: parent
@@ -124,12 +134,14 @@ ColumnLayout {
                     }
                 }
 
-                // Alt görev oku
-                AppIcon {
-                    visible: modelData.parent_id > 0
-                    name: "corner-down-right"
-                    size: 13
-                    color: themeBridge.textMuted
+                // WBS kodu
+                Text {
+                    visible: !!(modelData.wbs_code)
+                    text: modelData.wbs_code || ""
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    color: themeBridge.accentStart
+                    Layout.alignment: Qt.AlignVCenter
                 }
 
                 // Görev Başlığı
@@ -137,10 +149,11 @@ ColumnLayout {
                     text: modelData.title
                     font.pixelSize: 12
                     font.strikeout: modelData.is_done
-                    font.weight: Font.Medium
+                    font.weight: modelData.has_children ? Font.DemiBold : Font.Medium
                     color: modelData.is_done ? themeBridge.textMuted : themeBridge.textPrimary
                     Layout.fillWidth: true
                     elide: Text.ElideRight
+                    Layout.alignment: Qt.AlignVCenter
                 }
 
                 // Öncelik Rozeti
@@ -161,13 +174,14 @@ ColumnLayout {
                         var p = (modelData.priority || "MEDIUM").toUpperCase();
                         if (p === "CRITICAL" || p === "URGENT") return "danger";
                         if (p === "HIGH") return "warning";
-                        if (p === "MEDIUM") return "info";
-                        return "neutral";
+                        if (p === "LOW") return "neutral";
+                        return "accent";
                     }
                     size: "sm"
+                    Layout.alignment: Qt.AlignVCenter
                 }
 
-                // Durum Rozeti
+                // Durum Rozeti (her durum belirgin semantik renkte)
                 AppBadge {
                     text: {
                         var st = (modelData.status || "TODO").toUpperCase();
@@ -175,12 +189,21 @@ ColumnLayout {
                             case "DONE": return i18nBridge.tr("status_done", "Tamamlandı");
                             case "IN_PROGRESS": return i18nBridge.tr("status_in_progress", "Sürüyor");
                             case "BLOCKED": return i18nBridge.tr("status_blocked", "Engellendi");
+                            case "WAITING": return i18nBridge.tr("task_status_waiting", "Bekliyor");
                             case "REVIEW": return i18nBridge.tr("status_review", "İncelemede");
                             default: return i18nBridge.tr("status_todo", "Yapılacak");
                         }
                     }
-                    variant: modelData.is_done ? "success" : (modelData.status === "IN_PROGRESS" ? "info" : "secondary")
+                    variant: {
+                        var st = (modelData.status || "TODO").toUpperCase();
+                        if (st === "DONE") return "success";
+                        if (st === "IN_PROGRESS") return "accent";
+                        if (st === "BLOCKED") return "danger";
+                        if (st === "WAITING" || st === "REVIEW") return "warning";
+                        return "neutral";
+                    }
                     size: "sm"
+                    Layout.alignment: Qt.AlignVCenter
                 }
 
                 // Vade Tarihi
@@ -189,15 +212,22 @@ ColumnLayout {
                     text: modelData.due_date || ""
                     font.pixelSize: 11
                     color: themeBridge.textMuted
+                    Layout.alignment: Qt.AlignVCenter
                 }
 
-                // Silme Butonu
+                // Silme Butonu (28×28px rahat tıklama alanı)
                 AppButton {
                     iconName: "trash-2"
-                    btnVariant: "secondary"
-                    implicitWidth: 22
-                    implicitHeight: 22
+                    iconSize: 14
+                    btnVariant: "ghost"
+                    implicitWidth: 28
+                    implicitHeight: 28
                     onClicked: projectViewModel.deleteTask(modelData.id)
+                    Layout.alignment: Qt.AlignVCenter
+
+                    ToolTip.visible: hovered
+                    ToolTip.text: i18nBridge.tr("action_delete", "Sil")
+                    ToolTip.delay: 350
                 }
             }
         }

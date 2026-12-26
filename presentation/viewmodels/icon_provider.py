@@ -63,6 +63,57 @@ _BUILTIN_SVGS: dict[str, str] = {
         '<circle cx="12" cy="12" r="3"></circle>'
         "</svg>"
     ),
+    "layout-grid": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="3" width="7" height="7" rx="1"></rect>'
+        '<rect x="14" y="3" width="7" height="7" rx="1"></rect>'
+        '<rect x="14" y="14" width="7" height="7" rx="1"></rect>'
+        '<rect x="3" y="14" width="7" height="7" rx="1"></rect>'
+        "</svg>"
+    ),
+    "list": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<line x1="8" y1="6" x2="21" y2="6"></line>'
+        '<line x1="8" y1="12" x2="21" y2="12"></line>'
+        '<line x1="8" y1="18" x2="21" y2="18"></line>'
+        '<line x1="3" y1="6" x2="3.01" y2="6"></line>'
+        '<line x1="3" y1="12" x2="3.01" y2="12"></line>'
+        '<line x1="3" y1="18" x2="3.01" y2="18"></line>'
+        "</svg>"
+    ),
+    "columns": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'
+        '<line x1="10" y1="3" x2="10" y2="21"></line>'
+        "</svg>"
+    ),
+    "panel-left": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'
+        '<line x1="9" y1="3" x2="9" y2="21"></line>'
+        "</svg>"
+    ),
+    "more-horizontal": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<circle cx="12" cy="12" r="1"></circle>'
+        '<circle cx="19" cy="12" r="1"></circle>'
+        '<circle cx="5" cy="12" r="1"></circle>'
+        "</svg>"
+    ),
+    "arrow-up-down": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="m21 16-4 4-4-4"></path>'
+        '<path d="M17 20V4"></path>'
+        '<path d="m3 8 4-4 4 4"></path>'
+        '<path d="M7 4v16"></path>'
+        "</svg>"
+    ),
 }
 
 

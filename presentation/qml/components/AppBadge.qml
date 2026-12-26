@@ -11,10 +11,12 @@ Rectangle {
 
     readonly property color resolvedColor: {
         switch (variant) {
-            case "neutral": return themeBridge.textSecondary;
+            case "neutral":
+            case "secondary": return themeBridge.textSecondary;
             case "success": return themeBridge.success;
             case "warning": return themeBridge.warning;
             case "danger": return themeBridge.danger;
+            case "info":
             case "accent":
             default: return themeBridge.accentStart;
         }

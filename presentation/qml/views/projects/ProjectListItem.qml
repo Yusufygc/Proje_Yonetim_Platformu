@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 import "../../components"
 import "../../theme"
 
@@ -17,20 +18,20 @@ Rectangle {
     signal clicked()
 
     width: parent ? parent.width : 260
-    height: 72
-    radius: 10
+    height: 76
+    radius: Theme.radius.medium
 
     color: {
-        if (root.isSelected) return Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.22 : 0.12);
+        if (root.isSelected) return Theme.accentAlpha(themeBridge.currentTheme, themeBridge.isDark ? 0.20 : 0.10);
         if (mouseArea.containsMouse) return themeBridge.surfaceRaised;
-        return themeBridge.surface;
+        return themeBridge.surfaceAlt;
     }
 
-    border.width: root.isSelected ? 2 : 1
-    border.color: root.isSelected ? themeBridge.accentStart : themeBridge.border
+    border.width: root.isSelected ? 1.5 : 1
+    border.color: root.isSelected ? themeBridge.accentStart : (mouseArea.containsMouse ? themeBridge.border : "transparent")
 
-    Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on border.color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.animation.fast } }
+    Behavior on border.color { ColorAnimation { duration: Theme.animation.fast } }
 
     MouseArea {
         id: mouseArea
@@ -40,25 +41,28 @@ Rectangle {
         onClicked: root.clicked()
     }
 
-    Column {
+    ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 10
-        spacing: 6
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        spacing: 8
 
         // Üst Satır: Başlık ve Öncelik Rozeti
-        Row {
-            width: parent.width
+        RowLayout {
+            Layout.fillWidth: true
             spacing: 8
 
             Text {
                 id: projTitleText
-                width: parent.width - (priorityBadge.visible ? priorityBadge.width + 8 : 0)
+                Layout.fillWidth: true
                 text: root.title
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
+                font.pixelSize: Theme.typography.sizeBody
+                font.weight: Theme.typography.weightSemiBold
                 color: root.isSelected ? themeBridge.accentStart : themeBridge.textPrimary
                 elide: Text.ElideRight
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
 
                 ToolTip.visible: titleHoverArea.containsMouse && projTitleText.truncated
                 ToolTip.text: root.title
@@ -75,6 +79,7 @@ Rectangle {
             AppBadge {
                 id: priorityBadge
                 visible: root.priority !== ""
+                size: "sm"
                 text: {
                     switch (root.priority) {
                         case "CRITICAL": return i18nBridge.tr("priority_critical", "Kritik");
@@ -83,36 +88,36 @@ Rectangle {
                         default: return i18nBridge.tr("priority_medium", "Orta");
                     }
                 }
-                badgeColor: {
+                variant: {
                     switch (root.priority) {
-                        case "CRITICAL": return themeBridge.danger;
-                        case "HIGH": return themeBridge.warning;
-                        case "LOW": return themeBridge.textSecondary;
-                        default: return themeBridge.accentStart;
+                        case "CRITICAL": return "danger";
+                        case "HIGH": return "warning";
+                        case "LOW": return "neutral";
+                        default: return "accent";
                     }
                 }
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
             }
         }
 
         // Alt Satır: Durum Göstergesi ve İlerleme Çubuğu
-        Item {
-            width: parent.width
-            height: 20
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
 
             StatusIndicator {
                 status: root.status
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
             }
+
+            Item { Layout.fillWidth: true }
 
             AppProgressBar {
                 value: root.progress
                 showLabel: true
                 barHeight: 4
-                implicitWidth: 80
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: 84
+                Layout.alignment: Qt.AlignVCenter
             }
         }
     }

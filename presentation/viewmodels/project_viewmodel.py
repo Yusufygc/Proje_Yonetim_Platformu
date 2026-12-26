@@ -20,6 +20,67 @@ from presentation.viewmodels.qt_properties import variant_list_property, variant
 logger = logging.getLogger(__name__)
 
 
+def _flatten_project_tasks(tasks: list[Any]) -> list[dict[str, Any]]:
+    """Görevleri WBS ağaç sırasıyla (DFS) düzleştirip seviye ve kod ekler."""
+    if not tasks:
+        return []
+    known_ids = {t.id for t in tasks}
+    children_by_parent: dict[int, list[Any]] = {}
+    for task in tasks:
+        parent_id = task.parent_task_id if task.parent_task_id in known_ids else 0
+        children_by_parent.setdefault(parent_id or 0, []).append(task)
+    for siblings in children_by_parent.values():
+        siblings.sort(key=lambda t: (getattr(t, "order_index", 0) or 0, t.id))
+
+    result: list[dict[str, Any]] = []
+    _walk_task_tree(children_by_parent, 0, "", 0, result)
+    return result
+
+
+def _walk_task_tree(
+    children_by_parent: dict[int, list[Any]],
+    parent_id: int,
+    prefix: str,
+    level: int,
+    out: list[dict[str, Any]],
+) -> None:
+    """Özyinelemeli olarak kardeş görevleri WBS kodu ve girinti seviyesiyle ekler."""
+    for idx, task in enumerate(children_by_parent.get(parent_id, []), start=1):
+        code = f"{prefix}.{idx}" if prefix else str(idx)
+        status = str(getattr(task.status, "value", task.status))
+        has_children = bool(children_by_parent.get(task.id))
+        out.append({
+            "id": task.id,
+            "title": task.title,
+            "status": status,
+            "priority": str(getattr(task.priority, "value", task.priority)),
+            "is_done": status == "DONE",
+            "parent_id": task.parent_task_id or 0,
+            "level": level,
+            "wbs_code": code,
+            "has_children": has_children,
+            "due_date": task.due_date.strftime("%d.%m.%Y") if task.due_date else "",
+        })
+        if has_children:
+            _walk_task_tree(children_by_parent, task.id, code, level + 1, out)
+
+
+def _summarize_tasks(tasks: list[dict[str, Any]]) -> dict[str, int]:
+    """Seçili proje görevlerinden özet durum sayılarını üretir."""
+    summary = {"total": len(tasks), "done": 0, "in_progress": 0, "blocked": 0, "todo": 0}
+    for task in tasks:
+        status = task.get("status", "TODO")
+        if status == "DONE":
+            summary["done"] += 1
+        elif status == "IN_PROGRESS":
+            summary["in_progress"] += 1
+        elif status == "BLOCKED":
+            summary["blocked"] += 1
+        elif status != "CANCELLED":
+            summary["todo"] += 1
+    return summary
+
+
 class ProjectViewModel(QObject):
     """QML Projeler ekranı ve detay paneli için iş mantığı ve reaktif state köprüsü."""
 
@@ -105,6 +166,10 @@ class ProjectViewModel(QObject):
     def selectedTasks(self) -> list[dict[str, Any]]:
         return self._tasks_data
 
+    @variant_map_property(notify=tasksChanged)
+    def selectedTaskSummary(self) -> dict[str, int]:
+        return _summarize_tasks(self._tasks_data)
+
     @Property(bool, notify=dialogStateChanged)
     def isDialogOpen(self) -> bool:
         return self._dialog_open
@@ -119,10 +184,33 @@ class ProjectViewModel(QObject):
 
     def _on_projects_loaded(self, projects: list[Project]) -> None:
         self._model.set_projects(projects)
-        if projects and self._selected_project_id == 0:
+        if not projects:
+            if self._selected_project_id != 0 and not self._is_selected_still_active():
+                self._selected_project_id = 0
+                self._clear_selected_details()
+            return
+        ids = {p.id for p in projects}
+        if self._selected_project_id == 0:
             self.selectProject(projects[0].id)
-        elif self._selected_project_id != 0:
-            self._refresh_selected_project()
+            return
+        if self._selected_project_id not in ids:
+            if not self._is_selected_still_active():
+                self.selectProject(projects[0].id)
+            return
+        self._refresh_selected_project()
+
+    def _is_selected_still_active(self) -> bool:
+        """Eski bir yükleme sonucunun geçerli seçili projeyi yanlışlıkla sıfırlamasını önler."""
+        proj = self._controller.get_project_sync(self._selected_project_id)
+        return proj is not None and not bool(proj.is_archived)
+
+    def _clear_selected_details(self) -> None:
+        self._selected_project_data = {}
+        self._stages_data = []
+        self._tasks_data = []
+        self.selectedProjectChanged.emit()
+        self.stagesChanged.emit()
+        self.tasksChanged.emit()
 
     @Slot(int)
     def selectProject(self, project_id: int) -> None:
@@ -187,18 +275,7 @@ class ProjectViewModel(QObject):
     def _on_tasks_loaded(self, project_id: int, tasks: list[Any]) -> None:
         if project_id != self._selected_project_id:
             return
-        self._tasks_data = [
-            {
-                "id": t.id,
-                "title": t.title,
-                "status": str(getattr(t.status, "value", t.status)),
-                "priority": str(getattr(t.priority, "value", t.priority)),
-                "is_done": str(getattr(t.status, "value", t.status)) == "DONE",
-                "parent_id": t.parent_task_id or 0,
-                "due_date": t.due_date.strftime("%d.%m.%Y") if t.due_date else "",
-            }
-            for t in tasks
-        ]
+        self._tasks_data = _flatten_project_tasks(tasks)
         self.tasksChanged.emit()
 
     @Slot(int)
@@ -284,8 +361,17 @@ class ProjectViewModel(QObject):
 
     @Slot(int)
     def archiveProject(self, project_id: int) -> None:
-        self._controller.archive_project(project_id)
-        self._event_bus.publish("toast.show", message="Proje arşivlendi", type_="info")  # l10n: data
+        if not self._controller.archive_project(project_id):
+            return
+        if self._selected_project_id == project_id:
+            self._selected_project_id = 0
+            self._clear_selected_details()
+        self.loadProjects()
+
+    @Slot(int)
+    def restoreProject(self, project_id: int) -> None:
+        if not self._controller.restore_archived_project(project_id):
+            return
         self.loadProjects()
 
     def _on_project_updated(self, proj: Project) -> None:

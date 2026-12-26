@@ -78,24 +78,34 @@ ColumnLayout {
                     AppButton {
                         id: noteEditBtn
                         iconName: "pencil"
-                        btnVariant: "secondary"
-                        implicitWidth: 24
-                        implicitHeight: 24
+                        iconSize: 14
+                        btnVariant: "ghost"
+                        implicitWidth: 28
+                        implicitHeight: 28
                         anchors.right: noteDeleteBtn.left
-                        anchors.rightMargin: 4
+                        anchors.rightMargin: 6
                         anchors.top: parent.top
                         onClicked: root.editRequested(modelData)
+
+                        ToolTip.visible: hovered
+                        ToolTip.text: i18nBridge.tr("action_edit", "Düzenle")
+                        ToolTip.delay: 350
                     }
 
                     AppButton {
                         id: noteDeleteBtn
                         iconName: "trash-2"
-                        btnVariant: "secondary"
-                        implicitWidth: 24
-                        implicitHeight: 24
+                        iconSize: 14
+                        btnVariant: "ghost"
+                        implicitWidth: 28
+                        implicitHeight: 28
                         anchors.right: parent.right
                         anchors.top: parent.top
                         onClicked: projectSubitemsViewModel.deleteNote(modelData.id)
+
+                        ToolTip.visible: hovered
+                        ToolTip.text: i18nBridge.tr("action_delete", "Sil")
+                        ToolTip.delay: 350
                     }
                 }
 

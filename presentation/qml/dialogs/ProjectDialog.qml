@@ -7,6 +7,8 @@ import "../theme"
 Rectangle {
     id: dialogRoot
 
+    signal deleteRequested(int projectId, string projectTitle)
+
     anchors.fill: parent
     color: Qt.rgba(0, 0, 0, 0.65)
     visible: projectViewModel ? projectViewModel.isDialogOpen : false
@@ -251,8 +253,7 @@ Rectangle {
                     visible: projectViewModel ? projectViewModel.dialogMode === "edit" : false
                     onClicked: {
                         if (projectViewModel && projectViewModel.selectedProject) {
-                            projectViewModel.deleteProject(projectViewModel.selectedProject.id)
-                            projectViewModel.closeDialog()
+                            dialogRoot.deleteRequested(projectViewModel.selectedProject.id, projectViewModel.selectedProject.title || "")
                         }
                     }
                 }
