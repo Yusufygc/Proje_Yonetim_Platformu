@@ -1,329 +1,373 @@
+<div align="center">
+
 # Proje Yönetim ve Takip Platformu
 
-![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.2.0-38BDF8)
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![PySide6](https://img.shields.io/badge/PySide6-6.6+-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-D71F00)](https://www.sqlalchemy.org/)
-[![Alembic](https://img.shields.io/badge/Alembic-1.13+-6BA3BE)](https://alembic.sqlalchemy.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?logo=windows&logoColor=white)](https://www.microsoft.com/windows)
+**Fikirden teslimata, tek ve çevrimdışı masaüstü çalışma alanı.**
 
-Masaüstü tabanlı proje, görev ve fikir yönetim uygulaması. PySide6 ile oluşturulmuş modern arayüzü, SQLAlchemy ORM destekli SQLite veritabanı ve katmanlı mimarisiyle; bireysel geliştiriciler ve küçük ekipler için tasarlanmış, kurulum gerektirmeyen bir üretkenlik aracıdır.
+PySide6 + QML arayüzü, SQLAlchemy destekli yerel SQLite veritabanı ve `whisper.cpp` çevrimdışı sesli dikte motoruyla bireysel geliştiriciler ve küçük ekipler için tasarlanmış modern proje, görev ve not yönetim uygulaması.
+
+<p>
+  <a href="https://github.com/Yusufygc/Proje_Yonetim_Platformu/releases/latest">
+    <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.2.0-38BDF8?style=for-the-badge" alt="Sürüm 0.2.0" />
+  </a>
+  <a href="https://github.com/Yusufygc/Proje_Yonetim_Platformu/actions/workflows/ci.yml">
+    <img src="https://github.com/Yusufygc/Proje_Yonetim_Platformu/actions/workflows/ci.yml/badge.svg" alt="CI Durumu" height="28" />
+  </a>
+  <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/PySide6-6.6+-41CD52?style=for-the-badge&logo=qt&logoColor=white" alt="PySide6 6.6+" />
+  <img src="https://img.shields.io/badge/SQLAlchemy-2.0+-D71F00?style=for-the-badge" alt="SQLAlchemy 2.0+" />
+  <img src="https://img.shields.io/badge/whisper.cpp-%C3%87evrimd%C4%B1%C5%9F%C4%B1%20STT-6366F1?style=for-the-badge" alt="whisper.cpp Çevrimdışı STT" />
+  <img src="https://img.shields.io/badge/Platform-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+</p>
+
+<p>
+  <a href="#öne-çıkan-özellikler">Özellikler</a> •
+  <a href="#ekran-görüntüleri">Ekran Görüntüleri</a> •
+  <a href="#klavye-kısayolları">Kısayollar</a> •
+  <a href="#başlarken">Başlarken</a> •
+  <a href="#mimari-ve-teknoloji-yığını">Mimari</a> •
+  <a href="docs/wiki/index.md">Wiki</a> •
+  <a href="https://github.com/Yusufygc/Proje_Yonetim_Platformu/releases/latest"><strong>En Son Sürümü İndir →</strong></a>
+</p>
+
+<br />
+
+<img src="resources/images/guide/dashboard.png" alt="Proje Yönetim ve Takip Platformu — Ana Panel" width="100%" />
+
+</div>
 
 ---
 
-## Özellikler
+## Neden Proje Yönetim ve Takip Platformu?
 
-- 📊 **Ana Panel** — İstatistik kartları, hızlı eylemler, devam eden görevleri tek tıkla tamamlama, yüksek öncelikli açık görevler ve son eklenen fikirler tek ekranda
-- 📁 **Proje Yönetimi** — Durum takibi (Planlandı, Aktif, Beklemede, Tamamlandı…), süreç aşamaları, sağlık durumu, öncelik, karar kayıtları, notlar ve kaynak bağlantıları
-- 🗂️ **WBS Görev Ağacı** — Hiyerarşik iş kırılım yapısı; sürükle-bırak ile sıralama; durum, öncelik ve türe göre filtreleme; görev istatistik çubuğu; satırda açılan checklist; sağ tık menüsü
-- 💡 **Fikir Yönetimi** — Ham fikirden projeye dönüşüm akışını izleme; durum ve önceliğe göre takip
-- 🔎 **Hızlı Arama, Komut Paleti ve Arşiv** — `Ctrl+K` / `Ctrl+F` ile ok tuşu destekli arama, sesli destekli hızlı görev/fikir ekleme; arşivlenen projeleri geri yükleme; tüm veriyi JSON olarak dışa aktarma
-- 🎨 **Tema Desteği** — Koyu ve açık tema; 6 küratörlü renk paleti (Slate, Indigo, Emerald, Ocean, Rose, Violet), temalara özel desenli kenar çubuğu arka planları
-- 🌐 **Yerelleştirme** — Türkçe ve İngilizce arayüz; tüm metinler çeviri anahtarları üzerinden yönetilir
-- 🔔 **Toast Bildirimleri** — İşlem sonuçları için animasyonlu, otomatik kapanan bildirim sistemi
-- 💾 **Otomatik Yedekleme** — Başlangıçta arka planda veritabanı yedeği; `%LOCALAPPDATA%\ProjeTakip\.backups\` altında saklanır
-- 🎤 **Sesli Komut (Çevrimdışı)** — `whisper.cpp` (`ggml-large-v3-turbo-q5_0`) modeliyle mikrofondan görev/fikir başlığı, açıklama ve notları yüksek doğruluklu Türkçe metne dönüştürerek girme; internet/API anahtarı gerektirmez (model ilk kullanımda otomatik indirilir)
-- 📝 **Notlar ve Çizim Tuvali** — Markdown destekli otomatik kaydedilen notlar, serbest çizim, geometrik şekiller, resim ekleme ve kaydırılabilir tuval araç çubuğu
-- 📋 **Görev Kopyalama, Kısayollar & Akıllı Ağaç** — Panoya kopyalama ve anında çoğaltma (duplicate), `Space` ile hızlı tamamlama, 5 saniyelik "Geri Al" bildirimi, tamamlanan alt görevlerin otomatik daraltılması ve kaydırma konumu koruması
-- 📈 **Gelişmiş Metrikler ve Analitik** — Dönem farkı rozetli KPI kartları, sekmeli Akış/Tamamlanan grafiği, tıklanabilir durum/proje filtreleme, `Biten | Açık` öncelik dağılımı ve ısı haritası
-- 📖 **Kullanma Kılavuzu** — Sol kenar çubuğundan erişilen, gerçek ekran görüntülü (büyütme destekli), bölüm bölüm kullanım rehberi ve kısayollar
+| 🔒 %100 Yerel & Çevrimdışı | ⚡ Akıcı Masaüstü Performansı |
+|---|---|
+| Tüm projeler, görevler, notlar ve sesli komutlar cihazınızda işlenir. Hesap, bulut aboneliği veya API anahtarı gerekmez. | PySide6 + QML arayüzü, tembel yükleme, ikon önbellekleme, indeksli sorgular ve arka plan iş parçacıklarıyla yüksek tepki hızı sunar. |
+
+| 🧭 Fikirden Ürüne Tek Akış | 🛡️ Güvenli Yedekleme & Güncelleme |
+|---|---|
+| Ham fikirleri tek tıkla projeye dönüştürün; 8 aşamalı süreç şeridi, WBS görev ağacı, karar kayıtları ve analitikle teslimatı izleyin. | Her açılışta otomatik SQLite yedeği alınır. Kararlı exe yapısı ve SHA-256 doğrulamalı güncelleyiciyle yeni sürümlere güvenle geçilir. |
+
+---
+
+## Öne Çıkan Özellikler
+
+### 📌 Proje ve Görev Yönetimi
+- **Ana Panel** — Aktif proje/görev/fikir KPI kartları, hızlı işlem çubuğu, **"Şu An Üzerinde Çalıştıklarım"** kartından tek tıkla görev tamamlama, yüksek öncelikli açık görevler ve son eklenen fikirler.
+- **Projeler & Süreç Şeridi** — **Bölünmüş**, **Kartlar** ve **Tablo** görünüm modları; listeyi gizleyip açan **Odak Modu**; 8 adımlı yatay süreç şeridi (`Fikir → Tamamlandı`); durum/engellendi filtreleri, canlı sayaçlar, sıralama ve kalıcı silme onay modalı.
+- **Proje Detay Sekmeleri** — Özet brifing düzeni, WBS görev ağacı, karar kayıtları, notlar, kaynak bağlantıları, çıktılar ve geçmiş akışı tek yerde.
+- **WBS Görev Ağacı** — Sınırsız hiyerarşi, sürükle-bırak sıralama, satır içinde açılan kontrol listesi (checklist), durum/öncelik/tür filtreleri, görev kopyalama ve çoğaltma, `Space` ile hızlı tamamlama, **5 saniyelik "Geri Al"** bildirimi ve tamamlanan alt görevleri otomatik daraltma.
+
+### 💡 Fikir Havuzu, Notlar ve Çevrimdışı Sesli Komut
+- **Fikir Havuzu** — Fikirleri öncelik ve duruma göre olgunlaştırın, onaylanan fikirleri tek tıkla resmi projeye dönüştürün.
+- **Notlarım & Çizim Tuvali** — Otomatik kaydedilen Markdown not düzenleyici; serbest çizim, geometrik şekiller, resim ekleme ve kaydırılabilir tuval araç çubuğu.
+- **Çevrimdışı Sesli Komut (`whisper.cpp`)** — `ggml-large-v3-turbo-q5_0` modeliyle mikrofondan Türkçe görev, fikir ve not dikte edin. Konuşurken canlı önizleme gösterilir; sessizlik algılandığında metin otomatik onaylanır. İnternet veya API anahtarı gerekmez.
+
+### 📊 Analitik, Komut Paleti ve Kullanma Kılavuzu
+- **Gelişmiş Analitik** — Dönem farkı rozetli KPI kartları, sekmeli **Akış (Açılan / Biten)** ve **Tamamlanan** grafiği, **12 haftalık aktivite ısı haritası**, tıklanabilir durum/proje filtreleme ve `Biten | Açık` öncelik dağılımı.
+- **Komut Paleti & Hızlı Yakalama** — `Ctrl+K` / `Ctrl+F` ile uygulama genelinde ok tuşu destekli arama, hızlı komutlar ve sesli destekli hızlı görev/fikir ekleme paneli.
+- **Uygulama İçi Kullanma Kılavuzu** — Sol kenar çubuğundan açılan, 9 bölümlü, gerçek ekran görüntülü ve büyütme (lightbox) destekli rehber.
+
+### 🎨 Kişiselleştirme, Veri Güvenliği ve Güncelleme
+- **Tema Paketleri** — Koyu ve Açık mod + 6 küratörlü renk paleti (**Slate, Indigo, Emerald, Ocean, Rose, Violet**) ve temalara özel desenli kenar çubuğu arka planları.
+- **Çift Dilli Arayüz** — Türkçe ve İngilizce arasında anında geçiş; tüm metinler çeviri anahtarlarıyla yönetilir.
+- **Arşiv & Dışa Aktarma** — Arşivlenen projeleri güvenle geri yükleyin veya tüm verinizi JSON olarak dışa aktarın.
+- **Otomatik Yedekleme & Bildirimler** — Başlangıçta `%LOCALAPPDATA%\ProjeTakip\.backups\` altına otomatik yedekleme ve animasyonlu toast bildirimleri.
+- **Güvenli Güncelleme** — Yeni sürüm kontrolü, boyut ve zorunlu SHA-256 doğrulamasıyla tek tıkla uygulama içi güncelleme.
 
 ---
 
 ## Ekran Görüntüleri
 
-Görüntülerdeki tüm veriler örnektir.
+> Görüntülerdeki tüm proje, görev ve metrik verileri örnektir.
 
-### Ana Panel
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/dashboard.png" alt="Ana Panel" />
+      <br /><sub><b>Ana Panel</b> — KPI özetleri ve aktif görevleri tek tıkla tamamlama</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/projects.png" alt="Projeler ve Süreç Şeridi" />
+      <br /><sub><b>Projeler</b> — Görünüm modları, Odak Modu ve 8 aşamalı süreç şeridi</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/tasks.png" alt="WBS Görev Ağacı" />
+      <br /><sub><b>Görevler (WBS)</b> — Hiyerarşik ağaç, filtreler ve kontrol listesi</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/analytics.png" alt="Analitik ve Metrikler" />
+      <br /><sub><b>Analitik</b> — Dönem farkları, Akış grafiği ve 12 haftalık ısı haritası</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/search_palette.png" alt="Komut Paleti ve Hızlı Arama" />
+      <br /><sub><b>Komut Paleti</b> — <code>Ctrl+K</code> ile hızlı arama ve komut çalıştırma</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/memo.png" alt="Notlarım ve Çizim Tuvali" />
+      <br /><sub><b>Notlarım</b> — Markdown düzenleyici ve serbest çizim tuvali</sub>
+    </td>
+  </tr>
+</table>
 
-![Ana Panel — koyu tema](docs/screenshots/dashboard.png)
+<details>
+<summary><strong>Diğer ekran görüntülerini göster (Fikir Havuzu, Ayarlar, Açık Tema)</strong></summary>
 
-### Projeler
+<br />
 
-![Proje listesi ve proje detayında süreç aşamaları](docs/screenshots/projects.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/ideas.png" alt="Fikir Havuzu" />
+      <br /><sub><b>Fikir Havuzu</b> — Fikir listesi, filtreleme ve projeye dönüştürme</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="resources/images/guide/settings.png" alt="Ayarlar ve Temalar" />
+      <br /><sub><b>Ayarlar</b> — Tema paketleri, yazı tipi, dil ve veri yönetimi</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/dashboard-light.png" alt="Açık Tema — Ana Panel" width="85%" />
+      <br /><sub><b>Açık Tema</b> — Koyu ve açık mod arasında anında geçiş</sub>
+    </td>
+  </tr>
+</table>
 
-### Görevler (WBS)
-
-![Hiyerarşik görev ağacı, istatistik çubuğu ve filtreler](docs/screenshots/tasks.png)
-
-### Fikir Havuzu
-
-![Fikir listesi ve fikir detayı](docs/screenshots/ideas.png)
-
-### Notlarım
-
-![Markdown not düzenleyici](docs/screenshots/memo.png)
-
-### Analitik
-
-![KPI kartları ve zaman serisi grafikleri](docs/screenshots/analytics.png)
-
-### Ayarlar ve Temalar
-
-![Tema paketi, yazı tipi, dil ve veri yönetimi ayarları](docs/screenshots/settings.png)
-
-### Açık Tema
-
-![Ana Panel — açık tema](docs/screenshots/dashboard-light.png)
+</details>
 
 ---
 
-## Mimari
+## Klavye Kısayolları
 
-Uygulama, katı bir katmanlı mimariye sahiptir; katmanlar arası doğrudan atlamalar ve döngüsel bağımlılıklar yasaktır.
-
-```
-┌─────────────────────────────────────────────────┐
-│            Sunum Katmanı  (PySide6 + QML)       │
-│   QML Görünümler · ViewModel'ler · Köprüler     │
-├─────────────────────────────────────────────────┤
-│            Controller Katmanı                   │
-│   ProjectController · TaskController · …        │
-├─────────────────────────────────────────────────┤
-│            Servis Katmanı                       │
-│   ProjectService · TaskService · IdeaService…   │
-├─────────────────────────────────────────────────┤
-│            Repository Katmanı                   │
-│   SQLAlchemy ORM  ·  Alembic Migrations         │
-├─────────────────────────────────────────────────┤
-│   SQLite  ·  %LOCALAPPDATA%\ProjeTakip\         │
-└─────────────────────────────────────────────────┘
-```
-
-Bileşenler arası iletişim `EventBus` üzerinden sağlanır; bağımlılıklar `DIContainer` tarafından enjekte edilir.
-
----
-
-## Teknoloji Yığını
-
-| Bileşen | Teknoloji | Sürüm |
-|---------|-----------|-------|
-| Arayüz çerçevesi | PySide6 (Qt for Python) | 6.6+ |
-| Veritabanı ORM | SQLAlchemy | 2.0+ |
-| Şema migrasyonu | Alembic | 1.13+ |
-| Veritabanı | SQLite | — |
-| Python | CPython | 3.10+ |
-| EXE paketleme | PyInstaller | 6.0+ |
-| Sesli komut (STT) | whisper.cpp / pywhispercpp (çevrimdışı) | 1.5+ |
-| Ses yakalama | sounddevice | 0.4+ |
-| Linting | ruff | 0.6+ |
-| Tip denetimi | mypy | 1.8+ |
-| Test | pytest + pytest-qt | 8.0+ |
+| Kısayol | Kapsam | İşlev |
+|---|---|---|
+| <kbd>Ctrl</kbd> + <kbd>K</kbd> / <kbd>Ctrl</kbd> + <kbd>F</kbd> | Genel | Komut paletini ve hızlı aramayı aç |
+| <kbd>Ctrl</kbd> + <kbd>N</kbd> | Genel | Yeni proje oluşturma penceresini aç |
+| <kbd>Space</kbd> | Görevler | Seçili görevin tamamlanma durumunu değiştir (5 sn Geri Al destekli) |
+| <kbd>Ctrl</kbd> + <kbd>C</kbd> | Görevler | Seçili görevi panoya kopyala |
+| <kbd>Esc</kbd> | Modal / Palet | Açık komut paletini, arama penceresini veya büyütülmüş görseli kapat |
 
 ---
 
 ## Başlarken
 
-### A) Kurulum Dosyası ile — Son kullanıcı (önerilen)
+### A) Son Kullanıcı — Kurulum Dosyası (Önerilen)
 
-GitHub Releases'ten indirilen `ProjeTakipPlatformu-Setup-<sürüm>.exe` dosyasını çalıştırıp kurulumu tamamlayın (`%LOCALAPPDATA%\Programs\ProjeTakipPlatformu` altına UAC gerektirmeden kurulur).
+1. [En son sürümden](https://github.com/Yusufygc/Proje_Yonetim_Platformu/releases/latest) `ProjeTakipPlatformu-Setup-0.2.0.exe` dosyasını indirin.
+2. Kurulumu çalıştırın. Uygulama yönetici (UAC) izni gerektirmeden `%LOCALAPPDATA%\Programs\ProjeTakipPlatformu` altına kurulur.
+3. Uygulama verileri ilk açılışta otomatik oluşturulur:
 
-Uygulama verileri `%LOCALAPPDATA%\ProjeTakip\` altında otomatik oluşturulur:
-
-```
+```text
 %LOCALAPPDATA%\ProjeTakip\
 ├── proje_takip.db       # SQLite veritabanı
 ├── updates.json         # Güncelleme tercihleri (açılış denetimi, atlanan sürüm)
-├── .backups/            # Otomatik yedekler
+├── models/              # İndirilen whisper.cpp ses modeli (güncellemelerde korunur)
+├── .backups/            # Otomatik veritabanı yedekleri
 └── logs/app.log         # Uygulama günlüğü
 ```
 
+> [!NOTE]
+> Kurulum dosyası kod imzasızdır. Windows SmartScreen uyarısı görürseniz **Ek bilgi → Yine de çalıştır** seçeneğini kullanabilirsiniz. Akıllı Uygulama Denetimi (SAC) engelinde birkaç dakika sonra tekrar deneyin veya en güncel sürümü indirin.
+
 ---
 
-### B) Kaynak Koddan — Geliştirici
+### B) Geliştirici — Kaynak Koddan Çalıştırma
 
-#### 1. Depoyu klonla
-
-```bash
+```powershell
+# 1. Depoyu klonla
 git clone https://github.com/Yusufygc/Proje_Yonetim_Platformu.git
 cd Proje_Yonetim_Platformu
-```
 
-#### 2. Sanal ortam oluştur ve etkinleştir
-
-**Windows (PowerShell):**
-```powershell
+# 2. Sanal ortamı oluştur ve etkinleştir (Windows PowerShell)
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-```
 
-**Windows (Komut İstemi):**
-```cmd
-python -m venv .venv
-.venv\Scripts\activate.bat
-```
-
-**macOS / Linux:**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-> Etkinleştirildiğinde terminal satırı başında `(.venv)` görünür.
-
-#### 3. Bağımlılıkları yükle
-
-```bash
+# 3. Bağımlılıkları CI ile aynı sürümlerde yükle
 pip install -r requirements-dev.txt -c requirements-lock.txt
-```
 
-Bu komut çalışma zamanı bağımlılıklarını (`requirements.txt`) ve geliştirme araçlarını (ruff, mypy, pytest)
-yükler; `-c requirements-lock.txt` geçişli paketleri CI ve yayın hattıyla aynı sürümlere sabitler.
-Yalnızca uygulamayı çalıştırmak için `pip install -r requirements.txt` yeterlidir.
-
-#### 4. Sesli komut modeli (otomatik indirme)
-
-Sesli komut özelliği [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`pywhispercpp`) motoru ve
-çok dilli `ggml-large-v3-turbo-q5_0.bin` (~574 MB) modelini kullanır.
-
-- Model ilk mikrofon kullanımında `%LOCALAPPDATA%\ProjeTakip\models\` klasörüne otomatik olarak
-  indirilir (uygulama güncellemelerinde silinmez).
-- Geliştirici ortamında önceden indirilmiş bir model `resources/models/` altına konursa ikincil arama
-  yolu olarak doğrudan kullanılır.
-- İndirme sırasında mikrofon butonunun ipucunda ilerleme yüzdesi gösterilir; tekrar tıklamak indirmeyi
-  iptal eder. İnternet yoksa veya mikrofon erişilemezse bilgilendirici uyarı (toast) gösterilir, diğer
-  özellikler etkilenmez.
-
-#### 5. Uygulamayı başlat
-
-```bash
+# 4. Uygulamayı başlat (veritabanı otomatik oluşturulur)
 python main.py
 ```
 
-Veritabanı ilk başlatmada otomatik oluşturulur; ayrıca `alembic upgrade head` çalıştırmaya gerek yoktur.
+<details>
+<summary><strong>macOS / Linux veya CMD aktivasyon komutları</strong></summary>
+
+- **Windows (CMD):** `.venv\Scripts\activate.bat`
+- **macOS / Linux:** `python3 -m venv .venv && source .venv/bin/activate`
+- Yalnızca uygulamayı çalıştırmak için `pip install -r requirements.txt` yeterlidir.
+
+</details>
+
+> [!TIP]
+> **Sesli komut modeli otomatik indirilir:** `whisper.cpp` (`pywhispercpp`) motorunun kullandığı `ggml-large-v3-turbo-q5_0.bin` (~574 MB) modeli ilk mikrofon kullanımında `%LOCALAPPDATA%\ProjeTakip\models\` dizinine otomatik iner. İlerleme yüzdesi mikrofon ipucunda gösterilir; tekrar tıklamak indirmeyi iptal eder. Önceden indirilmiş bir model `resources/models/` altına konursa doğrudan kullanılır.
 
 ---
 
-## EXE Derleme ve Sürüm Yayınlama
+## Mimari ve Teknoloji Yığını
 
-Kurulum dosyasını ve kararlı `.exe`'yi tek komutla derlemek için:
+Katmanlar arası doğrudan atlamalar ve döngüsel bağımlılıklar yasaktır; tüm iletişim `EventBus` ve `DIContainer` üzerinden yönetilir.
 
+```mermaid
+flowchart TB
+    subgraph UI["Sunum Katmanı (PySide6 + QML)"]
+        QML["QML Görünümler · Shell · Bileşenler"]
+        VM["ViewModel'ler · Liste Modelleri · Köprüler"]
+        QML <--> VM
+    end
+
+    CTRL["Controller Katmanı<br/>Project · Task · Analytics · Dashboard"]
+    SVC["Servis Katmanı<br/>İş Kuralları · Hiyerarşi · speech/"]
+    REPO["Repository Katmanı<br/>SQLAlchemy 2.0 ORM · Alembic"]
+    DB[("SQLite<br/>%LOCALAPPDATA%/ProjeTakip/")]
+
+    EB(("EventBus"))
+    DI(("DIContainer"))
+
+    VM --> CTRL
+    CTRL --> SVC
+    SVC --> REPO
+    REPO --> DB
+
+    DI -. "bağımlılık enjeksiyonu" .-> CTRL
+    DI -.-> SVC
+    DI -.-> REPO
+    EB -. "olay bildirimi" .-> VM
+    EB -.-> CTRL
+    SVC -.-> EB
+```
+
+| Katman / Alan | Teknoloji | Sürüm |
+|---|---|---|
+| Arayüz çerçevesi | PySide6 (Qt Quick / QML) | `6.6+` |
+| Veritabanı & ORM | SQLAlchemy + SQLite | `2.0+` |
+| Şema migrasyonu | Alembic | `1.13+` |
+| Çalışma zamanı | CPython | `3.10+` |
+| Çevrimdışı STT | whisper.cpp / `pywhispercpp` | `1.5+` |
+| Ses yakalama | `sounddevice` | `0.4+` |
+| EXE paketleme | PyInstaller + Inno Setup 6 | `6.0+` |
+| Kalite & Test | `ruff` · `mypy` · `pytest` · `pytest-qt` | `0.6+` / `1.8+` / `8.0+` |
+
+---
+
+## Geliştirici Rehberi
+
+<details>
+<summary><strong>📁 Klasör Yapısı</strong></summary>
+
+```text
+proje_takip_platformu/
+├── app/                  # config.py, di_container.py, di_registries.py
+├── controllers/          # UI ile servis katmanı arasındaki köprü
+├── core/                 # EventBus, yöneticiler (Tema/Dil/Font/Yedek), QThreadPool worker'ları
+├── domain/               # Enum tanımları ve SQLAlchemy modelleri
+├── infrastructure/       # Alembic migrasyonları ve repository katmanı
+├── presentation/
+│   ├── qml/              # main.qml, shell/, views/, dialogs/, components/, theme/
+│   ├── viewmodels/       # QML'e açılan ViewModel, liste modeli ve köprü sınıfları
+│   └── modules.py        # Kenar çubuğu modül kayıtları
+├── resources/            # Fontlar, strings.{tr,en}.json, temalar, kılavuz ekran görüntüleri
+├── services/             # İş mantığı katmanı (speech/ — whisper.cpp sesli komut)
+├── tests/                # pytest birim, köprü, migrasyon ve performans testleri
+├── docs/                 # Wiki, proje dokümanları ve ekran görüntüleri
+├── packaging/            # Sabit launcher, sürüm kaynağı, onay hash'i ve Inno Setup betiği
+├── tools/                # Sürüm yayınlama aracı (release.py)
+├── video/                # Otomatik tanıtım videosu hattı (kurulum dosyasına girmez)
+├── scripts/              # Kalite, font ve kılavuz ekran görüntüsü betikleri
+├── build_exe.py          # Kararlı exe PyInstaller derleyicisi ve özet kapısı
+├── build_installer.py    # Tek komutla exe + Inno kurulum + doğrulama aracı
+├── build_verify.py       # EXE ve sessiz kurulum/kaldırma doğrulayıcısı
+├── version.py            # Tek uygulama sürüm kaynağı
+└── main.py / main_qml.py # Uygulama giriş noktası ve QML motoru kurulumu
+```
+
+</details>
+
+<details>
+<summary><strong>📦 EXE Derleme, Sürüm Yayınlama ve Tanıtım Videosu</strong></summary>
+
+#### Kararlı EXE ve Kurulum Paketi
 ```powershell
 python build_installer.py
 ```
+1. Sabit `packaging/launcher.py` ve `packaging/launcher_version_info.txt` ile `--onedir --debug=noarchive` derlemesi yapar.
+2. `ProjeTakipPlatformu.exe` SHA-256 özetini `packaging/launcher.sha256` kapısıyla doğrular.
+3. Yerel çalıştırma denemesi yapar (`build_verify.launch_check`).
+4. Inno Setup 6 (`packaging/ProjeTakipPlatformu.iss`) ile `dist\installer\ProjeTakipPlatformu-Setup-<sürüm>.exe` ve `.sha256` üretir.
 
-Bu komut sırasıyla:
-1. PyInstaller (`--onedir --debug=noarchive`, sabit `packaging/launcher.py` ve sabit `packaging/launcher_version_info.txt` ile) `dist\ProjeTakipPlatformu\ProjeTakipPlatformu.exe` dosyasını derler.
-2. Derlenen `.exe`'nin SHA-256 özetini onaylı `packaging/launcher.sha256` kapısıyla doğrular.
-3. Yerelde çalıştırma denemesi yapar (`build_verify.launch_check`).
-4. Inno Setup (`packaging/ProjeTakipPlatformu.iss`) ile `dist\installer\ProjeTakipPlatformu-Setup-<sürüm>.exe` ve `.sha256` dosyasını üretip sessiz kurulum/kaldırma doğrulamasından geçirir.
-
-> **Not (Windows SmartScreen / Akıllı Uygulama Denetimi):** Kurulum dosyası imzasızdır. SmartScreen uyarısında **Ek bilgi → Yine de çalıştır** seçilebilir; Akıllı Uygulama Denetimi (SAC) engelinde dosya birkaç dakika sonra yeniden çalıştırılmalı veya güncel sürüm indirilmelidir.
-
-### Sürüm yayınlama ve otomatik güncelleme
-
-Kurulu uygulama açılışta GitHub Releases'te yeni sürüm arar ve güncelleme teklif eder. Sürüm çıkarmak için:
-
+#### Yeni Sürüm Yayınlama
 ```powershell
-python tools/release.py 0.2.0
+python tools/release.py X.Y.Z
 git push origin main
-git push origin v0.2.0
+git push origin vX.Y.Z
 ```
+Etiket push edilince `.github/workflows/release.yml` kalite kapılarını koşar, kurulum dosyasını ve `.sha256` dosyasını GitHub Releases'e yükler. `--follow-tags` hafif etiketleri göndermediği için kullanılmaz.
 
-Etiket push edilince `.github/workflows/release.yml` kalite kapılarını koşar, kurulum dosyasını ve `.sha256` özetini yayınlar. Kurallar: `docs/Project_docs/RULES.md` §8; adımlar ve geri alma: `docs/wiki/surum-yayinlama.md`; kararlı exe tasarımı: `docs/wiki/exe-dagitim-rehberi.md`; güncelleme mekanizması: `docs/wiki/guncelleme-sistemi.md`.
+#### Tanıtım Videosu
+```powershell
+.venv\Scripts\python.exe video\build.py
+```
+Ayrıntılar: [docs/wiki/tanitim-videosu.md](docs/wiki/tanitim-videosu.md).
 
----
+</details>
 
-## Tanıtım videosu
-
-`video/` klasörü uygulamanın kullanımını gösteren tanıtım videosunu tek komutla üretir:
+<details>
+<summary><strong>🧪 Kod Kalitesi, Migrasyon ve Mimari Kurallar</strong></summary>
 
 ```powershell
-.venv\Scripts\python.exe videouild.py
-```
-
-Kurulum ve ayrıntılar: [docs/wiki/tanitim-videosu.md](docs/wiki/tanitim-videosu.md).
-
----
-
-## Klasör Yapısı
-
-```
-proje_takip_platformu/
-├── app/
-│   ├── config.py             # Uygulama sabitleri ve yol tanımları
-│   ├── di_container.py       # Dependency Injection konteyneri
-│   └── di_registries.py      # Repository / Service / Controller kayıt noktaları
-├── controllers/              # UI ile servis katmanı arasındaki köprü
-├── core/
-│   ├── events/               # EventBus — bileşenler arası gevşek bağlantı
-│   ├── managers/             # ThemeManager, StringManager, FontManager, BackupManager…
-│   └── workers/              # QThreadPool worker'ları (Worker, TranscriptionWorker)
-├── domain/
-│   ├── enums/                # TaskStatus, Priority, TaskType, IdeaStatus…
-│   └── models/               # SQLAlchemy model tanımları (15 model)
-├── infrastructure/
-│   ├── migrations/           # Alembic migrasyon scriptleri
-│   └── repositories/         # Veritabanı erişim katmanı
-├── presentation/
-│   ├── qml/                  # QML arayüzü: main.qml, shell/, views/, dialogs/, components/, theme/
-│   ├── viewmodels/           # QML'e açılan ViewModel, liste modeli ve köprü sınıfları
-│   ├── utils/                # i18n (tr()) yardımcıları
-│   ├── modules.py            # Kenar çubuğu modül kayıtları (ModuleRegistry)
-│   └── dimensions.py         # Font ailesi sabitleri
-├── resources/
-│   ├── fonts/                # JetBrains Mono, Plus Jakarta Sans
-│   ├── locales/              # strings.tr.json, strings.en.json
-│   ├── models/               # Yerel STT modelleri için ikincil dizin (depoya dahil değil)
-│   └── themes/               # Renk paleti JSON dosyaları
-├── services/                 # İş mantığı katmanı (speech/ — sesli komut)
-├── tests/                    # pytest test paketi
-├── docs/                     # Wiki, proje dokümanları ve ekran görüntüleri
-├── icons/                    # Uygulama ikonu
-├── packaging/                # Sabit launcher, sürüm kaynağı, onay hash'i ve Inno Setup betiği
-├── tools/                    # Sürüm yayınlama aracı (release.py)
-├── video/                    # Otomatik tanıtım videosu üretimi (kurulum dosyasına girmez)
-├── scripts/                  # Yardımcı scriptler (font indirme, kalite)
-├── build_exe.py              # Kararlı exe PyInstaller derleyicisi ve özet kapısı
-├── build_installer.py        # Tek komutla exe + kurulum + doğrulama aracı
-├── build_verify.py           # EXE ve sessiz kurulum/kaldırma doğrulayıcısı
-├── version.py                # Tek uygulama sürüm kaynağı
-├── main.py                   # Uygulama giriş noktası (main_qml.py'yi çağırır)
-├── main_qml.py               # QML motoru ve köprü nesnelerinin kurulumu
-├── pyproject.toml            # Proje meta verisi ve bağımlılıklar
-└── alembic.ini               # Alembic yapılandırması
-```
-
----
-
-## Geliştirme
-
-### Kod kalitesi
-
-```bash
 # Linting
 ruff check .
 
 # Tip denetimi
-mypy .
+mypy app controllers core domain infrastructure services presentation/viewmodels --ignore-missing-imports
 
-# Testler
-pytest
+# Test paketi
+pytest tests/ -q
 
-# Tüm kontroller
+# Tüm kalite kontrolleri
 python scripts/quality.py
-```
 
-### Yeni migrasyon oluşturma
-
-```bash
-alembic revision --autogenerate -m "açıklama"
+# Yeni veritabanı migrasyonu
+alembic revision --autogenerate -m "aciklama"
 alembic upgrade head
 ```
 
-### Dil dosyaları
+**Temel ilkeler:**
+- Doğrudan SQLite sorgusu yazılmaz; tüm veri erişimi repository katmanından geçer.
+- Tema renkleri QML'de `themeBridge` üzerinden alınır; sabit renk kullanılmaz.
+- Kullanıcıya görünen tüm metinler `strings.tr.json` ve `strings.en.json` anahtarlarıyla yönetilir.
+- Python tarafında oluşturulan her `QObject`'e `parent=` verilir; ağır işler arka plan worker'larına alınır.
+- Bir dosya 400 satırı veya bir sınıf 15 public metodu aşarsa alt modüllere bölünür.
+- Tüm bağlayıcı standartlar: [docs/Project_docs/RULES.md](docs/Project_docs/RULES.md).
 
-Çeviri anahtarları `resources/locales/strings.tr.json` ve `strings.en.json` dosyalarındadır.
-Yeni arayüz metni eklenirken her iki dosyaya da ilgili anahtar eklenmelidir.
+</details>
 
 ---
 
-## Geliştirme Notları
+## Dokümantasyon ve Wiki
 
-- Doğrudan SQLite sorgusu yazılmaz; tüm veri erişimi repository katmanı üzerinden yapılır.
-- Tema renkleri QML'de `themeBridge` property'leri üzerinden alınır; QML dosyalarına sabit renk yazılmaz.
-- Tüm kullanıcıya görünen metinler `tr(key, varsayılan)` ile sarmalanır.
-- Python tarafında oluşturulan her `QObject`'e `parent=` verilir (bellek sızıntısını önlemek için).
-- Bileşenler arası iletişim `EventBus.publish()` / `EventBus.subscribe()` ile sağlanır.
-- Bir dosya 400 satırı veya bir sınıf 15 public metodu aşıyorsa alt modüllere bölünmesi gerekir.
-- UI thread'i bloke eden işlemler (DB sorgusu, dosya okuma) `QThread` veya `QTimer` ile asenkrona alınır.
+| Konu | Belge |
+|---|---|
+| Wiki Ana Sayfası | [docs/wiki/index.md](docs/wiki/index.md) |
+| Mimari Genel Bakış | [docs/wiki/mimari-genel-bakis.md](docs/wiki/mimari-genel-bakis.md) |
+| Görevler Modülü (WBS) | [docs/wiki/gorevler-modulu.md](docs/wiki/gorevler-modulu.md) |
+| Analitik Sayfası | [docs/wiki/analitik-sayfasi.md](docs/wiki/analitik-sayfasi.md) |
+| Sesli Komut (`whisper.cpp`) | [docs/wiki/sesli-komut.md](docs/wiki/sesli-komut.md) |
+| Tema Sistemi | [docs/wiki/tema-sistemi.md](docs/wiki/tema-sistemi.md) |
+| Sürüm Yayınlama | [docs/wiki/surum-yayinlama.md](docs/wiki/surum-yayinlama.md) |
+| Kararlı EXE ve Dağıtım | [docs/wiki/exe-dagitim-rehberi.md](docs/wiki/exe-dagitim-rehberi.md) |
+| Güncelleme Sistemi | [docs/wiki/guncelleme-sistemi.md](docs/wiki/guncelleme-sistemi.md) |
+| Tanıtım Videosu | [docs/wiki/tanitim-videosu.md](docs/wiki/tanitim-videosu.md) |
+| Geliştirme Standartları | [docs/Project_docs/RULES.md](docs/Project_docs/RULES.md) |
+
+---
+
+<div align="center">
+
+<sub>Proje Yönetim ve Takip Platformu • Windows için PySide6 & QML ile geliştirildi</sub>
+
+</div>
