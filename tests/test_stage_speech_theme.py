@@ -160,6 +160,48 @@ def test_speech_service_when_fallback_dir_has_model_should_resolve_it(tmp_path: 
     assert service.is_model_available() is True
 
 
+def test_compute_audio_ctx_when_duration_varies_should_bucket_or_use_full_window() -> None:
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 1) == 320
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 5) == 384
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 9) == 576
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 26) == 0
+
+
+def test_speech_service_when_fast_preview_should_forward_preview_params(tmp_path: Path) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeModel:
+        def transcribe(self, _audio: Any, **kwargs: Any) -> list[Any]:
+            captured.update(kwargs)
+            return [SimpleNamespace(text="Merhaba")]
+
+    def abort_fn() -> bool:
+        return False
+
+    service = speech.SpeechToTextService(tmp_path / "m.bin")
+    service._model = FakeModel()
+    audio = np.ones(speech.SAMPLE_RATE * 2, dtype=np.float32) * 0.05
+    assert service.transcribe(audio, fast_preview=True, abort_callback=abort_fn) == "Merhaba"
+    assert captured["single_segment"] is True
+    assert captured["temperature_inc"] == 0.0
+    assert captured["greedy"] == {"best_of": 1}
+    assert captured["audio_ctx"] == 320
+    assert captured["abort_callback"] is abort_fn
+
+
+def test_speech_service_when_low_energy_hallucination_should_be_filtered(tmp_path: Path) -> None:
+    class FakeModel:
+        def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            return [SimpleNamespace(text="Altyazı M.K.")]
+
+    service = speech.SpeechToTextService(tmp_path / "m.bin")
+    service._model = FakeModel()
+    weak_noise = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.004
+    assert service.transcribe(weak_noise) == ""
+    clear_speech = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.05
+    assert service.transcribe(clear_speech) == "Altyazı M.K."
+
+
 class _FakeResponse(io.BytesIO):
     def __init__(self, data: bytes) -> None:
         super().__init__(data)

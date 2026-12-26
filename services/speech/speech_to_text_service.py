@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,14 @@ logger = logging.getLogger(__name__)
 SAMPLE_RATE = 16000
 MIN_AUDIO_SAMPLES = int(SAMPLE_RATE * 0.3)
 SILENCE_RMS_THRESHOLD = 0.002
+_LOW_ENERGY_HALLUCINATION_RMS = 0.006
 _NON_SPEECH_RE = re.compile(r"^\s*[\[\(].*[\]\)]\s*$")
+_SILENCE_HALLUCINATIONS = frozenset({
+    "altyazı m.k.",
+    "altyazı m.k",
+    "izlediğiniz için teşekkürler.",
+    "izlediğiniz için teşekkürler",
+})
 
 
 def _windows_short_path(path: str) -> str:
@@ -58,15 +66,25 @@ def _windows_short_path(path: str) -> str:
 
 def _default_thread_count() -> int:
     """CPU çekirdek sayısına göre makul Whisper çıkarım iş parçacığı sayısını döndürür."""
-    return min(6, max(2, (os.cpu_count() or 4) // 2))
+    return min(10, max(4, (os.cpu_count() or 4) // 2))
 
 
-def _clean_segments(segments: list[Any]) -> str:
-    """Parantez içi gürültü etiketlerini ve boş parçaları ayıklayıp metni birleştirir."""
+def _compute_audio_ctx(sample_count: int) -> int:
+    """Ses süresine göre dinamik Whisper encoder penceresi (`audio_ctx`) hesaplar."""
+    duration_s = sample_count / SAMPLE_RATE
+    frames = int(((duration_s + 2.5) * 50 + 63) // 64) * 64
+    frames = max(320, min(1500, frames))
+    return 0 if frames >= 1344 else frames
+
+
+def _clean_segments(segments: list[Any], rms: float) -> str:
+    """Parantez içi gürültü etiketlerini ve düşük enerjili halüsinasyonları temizler."""
     parts: list[str] = []
     for segment in segments:
         text = str(getattr(segment, "text", "")).strip()
         if not text or _NON_SPEECH_RE.match(text):
+            continue
+        if rms < _LOW_ENERGY_HALLUCINATION_RMS and text.casefold() in _SILENCE_HALLUCINATIONS:
             continue
         parts.append(text)
     return " ".join(parts).strip()
@@ -180,7 +198,13 @@ class SpeechToTextService:
         )
         logger.info("whisper.cpp model loaded.")
 
-    def transcribe(self, audio: npt.NDArray[np.float32]) -> str:
+    def transcribe(
+        self,
+        audio: npt.NDArray[np.float32],
+        *,
+        fast_preview: bool = False,
+        abort_callback: Callable[[], bool] | None = None,
+    ) -> str:
         """16 kHz mono float32 ses dizisini metne dönüştürür; kısa/sessiz sesleri eler."""
         if self._model is None:
             raise SpeechModelNotFoundError(
@@ -192,12 +216,45 @@ class SpeechToTextService:
         rms = float(np.sqrt(np.mean(samples * samples)))
         if rms < SILENCE_RMS_THRESHOLD:
             return ""
+        return self._run_inference(samples, rms, fast_preview, abort_callback)
+
+    def _run_inference(
+        self,
+        samples: npt.NDArray[np.float32],
+        rms: float,
+        fast_preview: bool,
+        abort_callback: Callable[[], bool] | None,
+    ) -> str:
+        """Çıkarımı kilit altında yürütür ve süre/karakter özetini loglar."""
+        model = self._model
+        if model is None:
+            raise SpeechModelNotFoundError(
+                "Model yüklenmemiş; transcribe() öncesinde ensure_loaded() çağrılmalı."
+            )
+        audio_ctx = _compute_audio_ctx(samples.size)
+        started_at = time.perf_counter()
         with self._transcribe_lock:
-            segments = self._model.transcribe(
+            segments = model.transcribe(
                 samples,
                 language=self._language,
+                audio_ctx=audio_ctx,
                 no_context=True,
                 suppress_blank=True,
                 suppress_nst=True,
+                single_segment=fast_preview,
+                temperature_inc=0.0 if fast_preview else 0.2,
+                greedy={"best_of": 1 if fast_preview else 5},
+                abort_callback=abort_callback,
             )
-        return _clean_segments(list(segments))
+        cleaned = _clean_segments(list(segments), rms)
+        elapsed_s = time.perf_counter() - started_at
+        logger.info(
+            "Whisper transcription finished: duration=%.2fs elapsed=%.2fs rms=%.4f ctx=%d preview=%s chars=%d",
+            samples.size / SAMPLE_RATE,
+            elapsed_s,
+            rms,
+            audio_ctx,
+            fast_preview,
+            len(cleaned),
+        )
+        return cleaned

@@ -9,9 +9,10 @@ Rectangle {
     signal transcriptReceived(string text)
 
     // Dikte sonucu tüm düğmelere yayınlanır; yalnızca dinlemeyi başlatan düğme metni alır.
-    readonly property string ownerId: "voice-" + Math.random().toString(36).slice(2)
+    property string ownerId: "voice-" + Math.random().toString(36).slice(2)
     readonly property bool isActive: voiceBridge && voiceBridge.isListening && voiceBridge.activeOwner === ownerId
     readonly property bool isBusy: voiceBridge && voiceBridge.isProcessing && voiceBridge.activeOwner === ownerId
+    readonly property string livePreviewText: (isActive || isBusy) ? (voiceBridge.partialText || voiceBridge.statusText) : ""
 
     width: 32
     height: 32

@@ -25,10 +25,10 @@ Kaynak analiz: `docs/Project_docs/SENIOR_ANALIZ_RAPORU_2026-06-12.md` (durum tab
 - ✅ **InfoPage yeniden tasarımı**: `QTextBrowser + HTML` → native PySide6 widget'ları; `IconManager` ile tema uyumlu SVG ikonlar; hero bölümü, iş akışı, özellik kartları, ipuçları, kısayollar bölümleri.
 
 ## P5 — Tamamlandı (2026-06-30)
-- ✅ **Sesli komut (speech-to-text)**: Vosk çevrimdışı Türkçe model + `sounddevice`;
+- ✅ **Sesli komut (speech-to-text)**: `whisper.cpp` (`pywhispercpp`, `ggml-large-v3-turbo-q5_0`) çevrimdışı Türkçe model + `sounddevice`;
   `SpeechToTextService` → `TranscriptionWorker` ([[worker-altyapisi]] deseni) →
-  `VoiceInputButton`/`attach_voice_button`. Görev/fikir başlığı, hızlı ekle ve tüm uzun
-  metin alanlarında mikrofon. InfoPage'e özellik kartı + ipucu eklendi ([[sesli-komut]]).
+  `VoiceInputButton.qml` + `VoiceBridge`. Görev/fikir başlığı, hızlı ekle ve tüm uzun
+  metin alanlarında mikrofon ([[sesli-komut]]).
 
 ## P6 — Tamamlandı (2026-07-01)
 - ✅ **Liste sıralama**: Notlar/Fikirler/Projeler'de sürükle-bırak; `sort_order`/

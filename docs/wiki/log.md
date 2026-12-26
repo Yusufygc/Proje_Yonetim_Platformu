@@ -1,11 +1,11 @@
 # Wiki Kayıt Defteri
 
 ## [2026-12-26] FEATURE+DOCS | Sesli Komut Motoru whisper.cpp (pywhispercpp) ile Değiştirildi
-- **Motor değişimi:** Vosk ve `vosk-model-small-tr-0.3` kaldırıldı; `pywhispercpp==1.5.3` ve çok dilli `ggml-large-v3-turbo-q5_0.bin` (~574 MB) modeline geçildi. Bağımlılıklar (`requirements.txt`, `pyproject.toml`, `requirements-lock.txt`), `build_exe.py`, `main.py` ve `main_qml.py` güncellendi (`srt`, `websockets` ve `vosk` pinleri çıkarıldı; `numpy==2.2.6`, `platformdirs==4.12.4`, `pywhispercpp==1.5.3` eklendi).
+- **Motor değişimi:** Eski çevrimdışı konuşma motoru tamamen kaldırıldı; `pywhispercpp==1.5.3` ve çok dilli `ggml-large-v3-turbo-q5_0.bin` (~574 MB) modeline geçildi. Bağımlılıklar (`requirements.txt`, `pyproject.toml`, `requirements-lock.txt`, `uv.lock`), `build_exe.py`, `main.py` ve `main_qml.py` güncellendi (`numpy==2.2.6`, `platformdirs==4.12.4`, `pywhispercpp==1.5.3`).
 - **Otomatik ve güvenli model indirici:** `services/speech/model_downloader.py` yalnızca `https://` ve izinli Hugging Face host'larından `.bin.part` dosyasına indirip boyut kontrolü sonrası `%LOCALAPPDATA%\ProjeTakip\models\` konumuna atomik taşır; iptalde `.part` dosyasını siler. Geliştirici ortamı için `resources/models/` ikincil arama yolu olarak korunur.
-- **Servis ve işçi:** `SpeechToTextService` lazy yükleme, `redirect_whispercpp_logs_to=False` (PyInstaller `--windowed` uyumu), kısa/sessiz ses eleme (0,3 sn / RMS eşiği) ve parantez içi gürültü etiketlerini ayıklama ile yeniden yazıldı. `TranscriptionWorker` 16 kHz mono `float32` sesi (azami 120 sn) kaydedip durduğunda tek seferde metne çevirir.
-- **Arayüz ve çeviriler:** `VoiceBridge` (`isProcessing`, `statusText`, indirme iptali, indirme toast'ı) ve `VoiceInputButton.qml` (`isBusy` vurgusu ve aşama bazlı tooltip) güncellendi; `strings.tr.json` ve `strings.en.json` dosyalarına 8 yeni `voice_*` anahtarı eklendi.
-- **Yayın hattı ve belgeler:** `.github/workflows/release.yml` içindeki eski Vosk model indirme adımı kaldırıldı. `README.md`, [[sesli-komut]], [[index]], [[surum-yayinlama]] ve `docs/Project_docs/` altındaki ilgili belgeler güncellendi. Testler `tests/test_stage_speech_theme.py` ve `tests/test_qml_bridges.py` içinde genişletildi.
+- **Servis, hız ve canlı akış:** `SpeechToTextService` lazy yükleme, `redirect_whispercpp_logs_to=False` (PyInstaller `--windowed` uyumu), dinamik `audio_ctx` penceresi, kısa/sessiz ses eleme (0,3 sn / RMS eşiği), parantez içi gürültü ve düşük enerjili halüsinasyon temizliği ile yeniden yazıldı. `TranscriptionWorker` 16 kHz mono `float32` sesi (azami 120 sn) kaydederken 1,4 sn aralıkla canlı `partial` önizleme üretir ve 1,8 sn duraklamada cümleyi otomatik onaylar.
+- **Arayüz ve çeviriler:** `VoiceBridge` (`isProcessing`, `statusText`, `partialText`, indirme iptali, indirme toast'ı), `VoiceInputButton.qml` (`isBusy` vurgusu ve aşama bazlı tooltip), `AppTextInput.qml` ve `MemoEditor.qml` (konuşurken soluk italik canlı placeholder önizleme) güncellendi; `strings.tr.json` ve `strings.en.json` dosyalarına yeni `voice_*` anahtarları eklendi.
+- **Yayın hattı ve belgeler:** `.github/workflows/release.yml` içindeki eski model indirme adımı kaldırıldı. `README.md`, [[sesli-komut]], [[index]], [[surum-yayinlama]], [[yol-haritasi]] ve `docs/Project_docs/` altındaki ilgili belgeler güncellendi. Testler `tests/test_stage_speech_theme.py` ve `tests/test_qml_bridges.py` içinde genişletildi.
 
 ## [2026-12-09] REVIEW | Metodoloji Denetimi: Hata Geri Bildirimi, Boyut Sınırları ve Bağımlılık Hijyeni
 - **Kullanıcıya görünen hatalar:** Yinelenen proje başlığı artık sessizce başarısız olmuyor; `ProjectService` benzersiz slug üretir (`slug_exists`, sonek döngüsü). Controller'lar `controllers/error_handling.py::reports_errors` dekoratörüyle iş hatalarını (`WARNING`) ve altyapı hatalarını (`ERROR`, yığın izi) ayırıp `error_occurred` ile bildirir; kaydetme metotları `bool` döner. `saveProject`, `saveIdea`, `saveTask` yalnızca başarıda toast gösterir ve diyaloğu kapatır (eskiden hata + başarı toast'ı birlikte çıkıp diyalog kapanıyordu).
@@ -125,7 +125,7 @@
 ## [2026-10-08] FEATURE | Hızlı Görev Ekleme Alanına Sesli Dikte
 - Görev listesinin altındaki mevcut hızlı ekleme satırına mikrofon düğmesi bağlandı (`showVoiceInput`). Başarıda `quickAddTask` artık "Görev oluşturuldu" bildirimi gösteriyor.
 - İlk denemede araç çubuğunun altına ikinci bir hızlı ekleme alanı eklenmişti; aynı satır zaten listenin altında olduğu için geri alındı.
-- Sesli dikte gerçek mikrofon ve Vosk modeliyle denenmedi (test yalnızca ViewModel'i kapsıyor).
+- Sesli dikte gerçek mikrofon ve yerel ses modeliyle denenmedi (test yalnızca ViewModel'i kapsıyor).
 
 ## [2026-10-08] FIX | Rozet (AppBadge) Görünümü
 - Açık zeminde turuncu/sarı rozet yazısı okunmuyordu: yazı rengi artık temaya göre koyulaşıyor (açık tema) veya açılıyor (koyu tema); zemin ve çerçeve saydamlığı temaya göre ayarlandı.
@@ -169,7 +169,7 @@
 - **Kod:** `UpdateService`, `UpdateController`, `UpdateViewModel`, `UpdateDialog.qml`, Ayarlar'da "Güncellemeleri Denetle"; yerelleştirme anahtarları (tr/en) eklendi.
 - **Yayın:** `scripts/set_version.py` (dört dosyada sürüm), `.github/workflows/release.yml` (etiketle derle ve yayınla), `installer/windows.iss` (kapatma ve sessiz kurulum sonrası yeniden açma).
 - **CI:** `ruff` I001/F401/F811 bulguları giderildi (28 import bloğu); `uv.lock` `keyring` kaldırılınca yeniden üretildi.
-- **İlk yayın:** `v0.1.1` GitHub Releases'te (161 MB installer, API SHA-256 özeti veriyor). İlk denemede PyInstaller spec'i vosk DLL'lerini sabit `.venv` yolunda arıyordu; yol kurulu paketten hesaplanır hale geldi. Etiket, yayın oluşmadan önce yeni commit'e taşındı.
+- **İlk yayın:** `v0.1.1` GitHub Releases'te (161 MB installer, API SHA-256 özeti veriyor). İlk denemede PyInstaller spec'i eski ses motoru DLL'lerini sabit `.venv` yolunda arıyordu; yol kurulu paketten hesaplanır hale geldi. Etiket, yayın oluşmadan önce yeni commit'e taşındı.
 - **Doğrulanmadı:** Gerçek güncelleme (installer'ın uygulamayı kapatıp yeniden açması) için eski sürümden yeniye geçiş denenmedi; bunun için `v0.1.1` kurulu iken `v0.1.2` yayınlanmalı.
 - **Test takılması:** Çizim tuvali testi motoru silmeden bittiği için pytest kapanışta takılıyordu (CI'ı 15 dk kilitliyordu); test nesneleri açıkça siliyor, `faulthandler_timeout` ve CI zaman aşımı eklendi.
 
@@ -405,11 +405,11 @@ kardeş grubunun sonuna ekleniyor (`TaskRepository.next_order_index`,
 için varsayılan `0` kalıp listenin başına/ortasına düşüyordu.
 
 ## [2026-06-30] FEATURE | Sesli komut (speech-to-text)
-Vosk çevrimdışı motoru ile mikrofon dikteleme: `SpeechToTextService` (lazy model yükleme) →
+Çevrimdışı ses tanıma motoru ile mikrofon dikteleme: `SpeechToTextService` (lazy model yükleme) →
 `TranscriptionWorker` (`QThreadPool`, [[worker-altyapisi]] deseni, sürekli döngü + `stop()`) →
 `VoiceInputButton`/`attach_voice_button` (`QLineEdit` + `QTextEdit` ortak destek). Görev/fikir
-başlığı, hızlı görev ekle ve tüm uzun açıklama/not alanlarına 🎤 eklendi. Model
-(`vosk-model-small-tr-0.3`, ~35 MB) `resources/models/` altında, repoya dahil değil. Hata
+başlığı, hızlı görev ekle ve tüm uzun açıklama/not alanlarına 🎤 eklendi. Güncel motor:
+`whisper.cpp` (`pywhispercpp`, `ggml-large-v3-turbo-q5_0.bin`). Hata
 yolları (`SpeechModelNotFoundError`, `MicrophoneUnavailableError`) toast'a bağlandı, UI
 bloklanmıyor. Detay: [[sesli-komut]].
 

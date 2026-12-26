@@ -13,6 +13,9 @@ Column {
     property bool showVoiceInput: false
     property int inputHeight: isTextArea ? 80 : 38
     readonly property bool hasTextFocus: inputField.activeFocus
+    readonly property string voiceOwnerId: "voice-" + Math.random().toString(36).slice(2)
+    readonly property bool isVoiceCurrent: voiceBridge && (voiceBridge.isListening || voiceBridge.isProcessing) && voiceBridge.activeOwner === root.voiceOwnerId
+    readonly property string voiceLiveText: isVoiceCurrent ? (voiceBridge.partialText || voiceBridge.statusText) : ""
 
     signal accepted()
 
@@ -122,12 +125,13 @@ Column {
                 Text {
                     anchors.fill: parent
                     verticalAlignment: root.isTextArea ? Text.AlignTop : Text.AlignVCenter
-                    text: root.placeholder
+                    text: root.voiceLiveText !== "" ? root.voiceLiveText : root.placeholder
                     color: themeBridge.textMuted
                     font.pixelSize: 13
+                    font.italic: root.voiceLiveText !== ""
                     wrapMode: root.isTextArea ? Text.Wrap : Text.NoWrap
                     elide: root.isTextArea ? Text.ElideNone : Text.ElideRight
-                    visible: !inputField.text && !inputField.activeFocus
+                    visible: !inputField.text && (!inputField.activeFocus || root.isVoiceCurrent)
                 }
             }
         }
@@ -152,8 +156,32 @@ Column {
             anchors.topMargin: root.isTextArea ? 4 : 0
             active: root.showVoiceInput && !root.readOnly
             sourceComponent: VoiceInputButton {
+                ownerId: root.voiceOwnerId
                 target: inputField
             }
+        }
+    }
+
+    Row {
+        width: parent.width
+        spacing: 6
+        visible: inputField.text.length > 0 && root.voiceLiveText !== ""
+
+        Rectangle {
+            width: 6
+            height: 6
+            radius: 3
+            anchors.verticalCenter: parent.verticalCenter
+            color: (voiceBridge && voiceBridge.isListening) ? themeBridge.danger : themeBridge.accentStart
+        }
+
+        Text {
+            width: parent.width - 12
+            text: root.voiceLiveText
+            color: themeBridge.textMuted
+            font.pixelSize: 12
+            font.italic: true
+            elide: Text.ElideLeft
         }
     }
 }

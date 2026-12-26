@@ -323,6 +323,7 @@
   "summary_add_details_cta": "Add problem statement, target audience or schedule",
   "voice_start_tooltip": "Voice typing (Microphone)",
   "voice_stop_tooltip": "Stop listening",
+  "voice_listening_status": "Listening...",
   "voice_processing_tooltip": "Transcribing...",
   "voice_loading_status": "Loading speech model...",
   "voice_downloading_status": "Downloading speech model ({percent}%)...",

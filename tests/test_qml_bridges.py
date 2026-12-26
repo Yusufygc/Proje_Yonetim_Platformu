@@ -812,7 +812,13 @@ def test_voice_bridge_when_state_changes_should_update_processing_and_status(
     vb._on_started()
     assert vb.isListening is True
     assert vb.isProcessing is False
-    assert vb.statusText == ""
+    assert vb.statusText != ""
+
+    vb._on_partial("merhaba")
+    assert vb.partialText == "merhaba"
+
+    vb._on_final("Merhaba.")
+    assert vb.partialText == ""
 
     vb._on_state_changed("transcribing")
     assert vb.isListening is False
@@ -822,6 +828,7 @@ def test_voice_bridge_when_state_changes_should_update_processing_and_status(
     vb._on_finished()
     assert vb.isListening is False
     assert vb.isProcessing is False
+    assert vb.partialText == ""
     assert vb.statusText == ""
 
 
@@ -868,9 +875,14 @@ def test_voice_dictation_when_two_inputs_exist_should_write_only_to_the_owner_in
     first_button = find_voice_button(first_input)
     assert first_button is not None
     vb._active_owner = first_button.property("ownerId")
-    vb.textTranscribed.emit("merhaba dünya")
+    vb._on_started()
+    vb._on_partial("örnek canlı metin")
+    assert first_input.property("voiceLiveText") == "örnek canlı metin"
+    assert search_input.property("voiceLiveText") == ""
 
+    vb._on_final("merhaba dünya")
     assert first_input.property("text") == "merhaba dünya"
+    assert first_input.property("voiceLiveText") != "örnek canlı metin"
     assert search_input.property("text") == ""
     sheet.deleteLater()
     engine.deleteLater()

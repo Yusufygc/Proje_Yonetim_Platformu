@@ -295,12 +295,36 @@ AppCard {
                     }
 
                     VoiceInputButton {
+                        id: bodyVoiceBtn
                         target: bodyInput
                         width: 28
                         height: 28
                     }
 
                     Item { Layout.fillWidth: true }
+                }
+
+                Row {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    visible: bodyVoiceBtn.livePreviewText !== ""
+
+                    Rectangle {
+                        width: 6
+                        height: 6
+                        radius: 3
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: bodyVoiceBtn.isActive ? themeBridge.danger : themeBridge.accentStart
+                    }
+
+                    Text {
+                        width: parent.width - 12
+                        text: bodyVoiceBtn.livePreviewText
+                        color: themeBridge.textMuted
+                        font.pixelSize: 12
+                        font.italic: true
+                        elide: Text.ElideLeft
+                    }
                 }
 
                 ScrollView {

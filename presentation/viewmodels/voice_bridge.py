@@ -125,11 +125,18 @@ class VoiceBridge(QObject):
         self._status_text = text
         self.statusTextChanged.emit(text)
 
+    def _set_partial_text(self, text: str) -> None:
+        if self._partial_text == text:
+            return
+        self._partial_text = text
+        self.partialChanged.emit(text)
+
     def _on_started(self) -> None:
         self._stage = "recording"
         self._set_processing(False)
         self._set_listening(True)
-        self._set_status_text("")
+        self._set_partial_text("")
+        self._set_status_text(tr("voice_listening_status", "Dinleniyor..."))
 
     def _on_state_changed(self, state: str) -> None:
         self._stage = state
@@ -174,19 +181,20 @@ class VoiceBridge(QObject):
         )
 
     def _on_final(self, text: str) -> None:
+        self._set_partial_text("")
         cleaned = text.strip()
         if cleaned:
             self.textTranscribed.emit(cleaned)
 
     def _on_partial(self, text: str) -> None:
-        self._partial_text = text
-        self.partialChanged.emit(text)
+        self._set_partial_text(text.strip())
 
     def _on_finished(self) -> None:
         self._worker = None
         self._stage = ""
         self._set_listening(False)
         self._set_processing(False)
+        self._set_partial_text("")
         self._set_status_text("")
 
     def _on_error(self, message: str) -> None:
