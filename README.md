@@ -8,7 +8,7 @@ PySide6 + QML arayüzü, SQLAlchemy destekli yerel SQLite veritabanı ve `whispe
 
 <p>
   <a href="https://github.com/Yusufygc/Proje_Yonetim_Platformu/releases/latest">
-    <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.2.0-38BDF8?style=for-the-badge" alt="Sürüm 0.2.0" />
+    <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.2.1-38BDF8?style=for-the-badge" alt="Sürüm 0.2.0" />
   </a>
   <a href="https://github.com/Yusufygc/Proje_Yonetim_Platformu/actions/workflows/ci.yml">
     <img src="https://github.com/Yusufygc/Proje_Yonetim_Platformu/actions/workflows/ci.yml/badge.svg" alt="CI Durumu" height="28" />
