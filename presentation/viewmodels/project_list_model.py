@@ -19,6 +19,7 @@ from PySide6.QtCore import (
 from core.text_normalization import normalize_search_text, turkish_lower
 from domain.models.project import Project
 from presentation.viewmodels.qt_properties import variant_map_property
+from services.stage_service import resolve_project_progress
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +177,7 @@ def _sort_projects(projects: list[Project], sort_key: str) -> list[Project]:
     if sort_key == "progress_desc":
         return sorted(
             projects,
-            key=lambda p: (-int(p.progress_percent or 0), turkish_lower(p.title)),
+            key=lambda p: (-resolve_project_progress(p), turkish_lower(p.title)),
         )
     if sort_key == "title_asc":
         return sorted(projects, key=lambda p: turkish_lower(p.title))
@@ -191,7 +192,7 @@ _FIELD_EXTRACTORS: dict[int, Callable[[Project], Any]] = {
     ProjectListModel.StatusRole: lambda p: _enum_text(p.status),
     ProjectListModel.PriorityRole: lambda p: _enum_text(p.priority),
     ProjectListModel.HealthRole: lambda p: _enum_text(p.health),
-    ProjectListModel.ProgressRole: lambda p: int(p.progress_percent or 0),
+    ProjectListModel.ProgressRole: lambda p: resolve_project_progress(p),
     ProjectListModel.ProjectTypeRole: lambda p: p.project_type or "",
     ProjectListModel.StartDateRole: lambda p: p.start_date.strftime("%d.%m.%Y") if p.start_date else "",
     ProjectListModel.TargetDateRole: lambda p: p.completed_at.strftime("%d.%m.%Y") if p.completed_at else "",

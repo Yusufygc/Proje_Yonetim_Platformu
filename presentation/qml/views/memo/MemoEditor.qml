@@ -40,6 +40,15 @@ AppCard {
         onTriggered: root.autoSaveCurrentMemo()
     }
 
+    Shortcut {
+        sequences: [StandardKey.Save]
+        enabled: root.visible && root.hasMemo
+        onActivated: {
+            autoSaveTimer.stop()
+            root.saveCurrentMemo()
+        }
+    }
+
     Component.onCompleted: root.loadMemoFromViewModel()
     Component.onDestruction: root.flushPendingAutoSave()
 
@@ -317,7 +326,7 @@ AppCard {
                 Row {
                     Layout.fillWidth: true
                     spacing: 6
-                    visible: bodyVoiceBtn.livePreviewText !== ""
+                    visible: bodyVoiceBtn.statusOnlyText !== ""
 
                     Rectangle {
                         width: 6
@@ -329,7 +338,7 @@ AppCard {
 
                     Text {
                         width: parent.width - 12
-                        text: bodyVoiceBtn.livePreviewText
+                        text: bodyVoiceBtn.statusOnlyText
                         color: themeBridge.textMuted
                         font.pixelSize: 12
                         font.italic: true

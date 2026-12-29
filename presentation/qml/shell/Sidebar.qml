@@ -203,11 +203,26 @@ Rectangle {
         // Modül Navigasyon Butonları Listesi
         ListView {
             id: navList
+            objectName: "sidebarNavList"
             width: parent.width
             height: parent.height - 180
             model: navBridge.modules
             clip: true
             spacing: 4
+            interactive: false
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollBar.vertical: AppScrollBar {
+                visible: navList.contentHeight > navList.height
+            }
+
+            WheelHandler {
+                enabled: navList.contentHeight > navList.height
+                onWheel: function(event) {
+                    var maxY = Math.max(0, navList.contentHeight - navList.height);
+                    navList.contentY = Math.max(0, Math.min(maxY, navList.contentY - event.angleDelta.y * 0.5));
+                }
+            }
 
             delegate: Rectangle {
                 id: navItem

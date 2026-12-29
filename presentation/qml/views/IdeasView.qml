@@ -234,9 +234,16 @@ Item {
         }
     }
 
-    // Modal Fikir Dialogu
-    IdeaDialog {
-        id: ideaDialog
+    // Modal Fikir Dialogu (ilk açılışta tembel yüklenir)
+    Loader {
+        id: ideaDialogLoader
+        objectName: "ideaDialogLoader"
+        anchors.fill: parent
+        z: 999
+        active: ideaDialogViewModel ? ideaDialogViewModel.isDialogOpen : false
+        sourceComponent: Component {
+            IdeaDialog { }
+        }
     }
 
     // Fikir Silme Onay Modalı

@@ -16,6 +16,7 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal dışı tıklamayı engeller */ }
     }
 

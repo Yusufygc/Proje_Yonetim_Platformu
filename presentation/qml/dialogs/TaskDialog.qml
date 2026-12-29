@@ -14,6 +14,7 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal arka plan tıklaması diyalog dışını engeller */ }
     }
 
@@ -59,34 +60,40 @@ Rectangle {
         { "text": i18nBridge.tr("task_status_cancelled", "İptal Edildi"), "value": "CANCELLED" }
     ]
 
+    Component.onCompleted: loadForm()
+
     Connections {
         target: taskDialogViewModel
         function onDialogStateChanged() {
-            if (taskDialogViewModel && taskDialogViewModel.isDialogOpen) {
-                var init = taskDialogViewModel.dialogInitialData
-                titleInput.text = init.title || ""
-                descInput.text = init.description || ""
-                root.hasChildren = init.has_children === true
-                var manualParent = init.status === "BLOCKED" || init.status === "CANCELLED" || init.status === "DONE"
-                statusCombo.selectedValue = root.hasChildren && !manualParent ? "AUTO" : (init.status || "TODO")
-                priorityCombo.selectedValue = init.priority || "MEDIUM"
-                typeCombo.selectedValue = init.task_type || "TASK"
-                blockedReasonInput.text = init.blocked_reason || ""
-                checklistSection.clearInput()
+            root.loadForm()
+        }
+    }
 
-                var chk = []
-                if (init.checklist && Array.isArray(init.checklist)) {
-                    for (var i = 0; i < init.checklist.length; i++) {
-                        chk.push({
-                            "id": init.checklist[i].id || 0,
-                            "text": init.checklist[i].text || "",
-                            "isDone": init.checklist[i].isDone === true
-                        })
-                    }
+    function loadForm() {
+        if (taskDialogViewModel && taskDialogViewModel.isDialogOpen) {
+            var init = taskDialogViewModel.dialogInitialData
+            titleInput.text = init.title || ""
+            descInput.text = init.description || ""
+            root.hasChildren = init.has_children === true
+            var manualParent = init.status === "BLOCKED" || init.status === "CANCELLED" || init.status === "DONE"
+            statusCombo.selectedValue = root.hasChildren && !manualParent ? "AUTO" : (init.status || "TODO")
+            priorityCombo.selectedValue = init.priority || "MEDIUM"
+            typeCombo.selectedValue = init.task_type || "TASK"
+            blockedReasonInput.text = init.blocked_reason || ""
+            checklistSection.clearInput()
+
+            var chk = []
+            if (init.checklist && Array.isArray(init.checklist)) {
+                for (var i = 0; i < init.checklist.length; i++) {
+                    chk.push({
+                        "id": init.checklist[i].id || 0,
+                        "text": init.checklist[i].text || "",
+                        "isDone": init.checklist[i].isDone === true
+                    })
                 }
-                checklistSection.checklistItems = chk
-                titleInput.focusInput()
             }
+            checklistSection.checklistItems = chk
+            titleInput.focusInput()
         }
     }
 

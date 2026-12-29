@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Optional
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from app import config
 from presentation.utils.i18n import tr
 
 if TYPE_CHECKING:
@@ -181,12 +182,13 @@ class VoiceBridge(QObject):
         if self._download_toast_shown or not self._event_bus:
             return
         self._download_toast_shown = True
+        _, _, size_mb = config.resolve_whisper_preset(self._container.prefs.load_speech_model())
         self._event_bus.publish(
             "toast.show",
             message=tr(
-                "voice_model_downloading_toast",
-                "Türkçe ses modeli ilk kullanım için indiriliyor (~574 MB)...",
-            ),
+                "voice_model_downloading_size_toast",
+                "Türkçe ses modeli ilk kullanım için indiriliyor (~{size_mb} MB)...",
+            ).format(size_mb=size_mb),
             type_="info",
         )
 

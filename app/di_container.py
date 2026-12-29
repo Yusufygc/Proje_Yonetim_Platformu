@@ -177,7 +177,7 @@ class DIContainer:
 
     @cached_property
     def services(self) -> ServiceRegistry:
-        return ServiceRegistry(repos=self.repos, db=self.db)
+        return ServiceRegistry(repos=self.repos, db=self.db, prefs=self.prefs)
 
     @property
     def speech_service(self) -> "SpeechToTextService":

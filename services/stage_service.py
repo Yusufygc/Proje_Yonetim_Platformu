@@ -7,6 +7,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
+from sqlalchemy import inspect as sa_inspect
+
 from core.exceptions.stage_exceptions import StageNotFoundError, StageValidationError
 from domain.enums.project_status import ProjectStatus
 from domain.enums.stage_status import StageStatus
@@ -42,6 +44,22 @@ def stage_completion_percent(stages: list[ProjectStage]) -> int:
     return round((finished / len(stages)) * 100)
 
 
+def resolve_project_progress(project: Project) -> int:
+    """Projenin süreç aşamalarına göre ilerleme yüzdesini döndürür.
+
+    `stages` eager-loaded ise güncel aşamalardan hesaplar; yüklenmemiş veya boşsa
+    (ör. izole birim testleri) saklı `progress_percent` değerine döner.
+    """
+    if project.manual_progress_percent is not None:
+        return int(project.manual_progress_percent)
+    status = project.status.value if hasattr(project.status, "value") else str(project.status)
+    if status == ProjectStatus.COMPLETED.value:
+        return 100
+    if "stages" not in sa_inspect(project).unloaded and project.stages:
+        return stage_completion_percent(project.stages)
+    return int(project.progress_percent or 0)
+
+
 class StageService:
     """Proje aşaması oluşturma, tamamlama ve aktivasyon iş kurallarını yönetir."""
 
@@ -61,7 +79,7 @@ class StageService:
         return self._repo.get_by_project(project_id)
 
     def get_completion_percent(self, project_id: int) -> int:
-        """Projenin aşama bazlı ilerleme yüzdesi (görevi olmayan projelerde ilerleme kaynağı)."""
+        """Projenin süreç aşamalarına göre ilerleme yüzdesi."""
         return stage_completion_percent(self._repo.get_by_project(project_id))
 
     def get_stage(self, stage_id: int) -> ProjectStage:
@@ -193,7 +211,8 @@ class StageService:
         percent = stage_completion_percent(stages)
         if percent == 100:
             self._complete_project(project, project_id)
-        elif not project.progress_percent:
+            return
+        if project.manual_progress_percent is None and project.progress_percent != percent:
             project.progress_percent = percent
             self._project_repo.update(project)
 

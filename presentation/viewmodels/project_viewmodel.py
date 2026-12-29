@@ -16,6 +16,7 @@ from domain.models.project_stage import ProjectStage
 from presentation.viewmodels.error_reporting import forward_errors_to_toast
 from presentation.viewmodels.project_list_model import ProjectListModel
 from presentation.viewmodels.qt_properties import variant_list_property, variant_map_property
+from services.stage_service import resolve_project_progress
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +232,7 @@ class ProjectViewModel(QObject):
             "status": str(getattr(p.status, "value", p.status)),
             "priority": str(getattr(p.priority, "value", p.priority)),
             "health": str(getattr(p.health, "value", p.health)),
-            "progress": int(p.progress_percent or 0),
+            "progress": resolve_project_progress(p),
             "project_type": p.project_type or "",
             "target_date": p.completed_at.strftime("%d.%m.%Y") if p.completed_at else "",
             "start_date": p.start_date.strftime("%d.%m.%Y") if p.start_date else "",

@@ -33,17 +33,26 @@ Rectangle {
     }
 
     function submitNote() {
-        if (noteTitleInput.text.trim() && noteBodyInput.text.trim()) {
-            if (root.editId !== 0)
-                projectSubitemsViewModel.updateNote(root.editId, noteTitleInput.text, noteBodyInput.text.trim());
-            else
-                projectSubitemsViewModel.createNote(noteTitleInput.text.trim(), noteBodyInput.text.trim());
-            root.close();
+        var title = noteTitleInput.text.trim();
+        var body = noteBodyInput.text.trim();
+        if (!title) {
+            noteTitleInput.focusInput();
+            return;
         }
+        if (!body) {
+            noteBodyInput.focusInput();
+            return;
+        }
+        if (root.editId !== 0)
+            projectSubitemsViewModel.updateNote(root.editId, title, body);
+        else
+            projectSubitemsViewModel.createNote(title, body);
+        root.close();
     }
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal dışı tıklamayı engeller */ }
     }
 

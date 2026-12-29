@@ -884,12 +884,20 @@ def test_voice_dictation_when_two_inputs_exist_should_write_only_to_the_owner_in
     vb._active_owner = first_button.property("ownerId")
     vb._on_started()
     vb._on_partial("örnek canlı metin")
-    assert first_input.property("voiceLiveText") == "örnek canlı metin"
-    assert search_input.property("voiceLiveText") == ""
+    assert first_input.property("text") == "örnek canlı metin"
+    assert search_input.property("text") == ""
 
     vb._on_final("merhaba dünya")
     assert first_input.property("text") == "merhaba dünya"
-    assert first_input.property("voiceLiveText") != "örnek canlı metin"
+    assert search_input.property("text") == ""
+
+    # Önceden metin varken canlı önizleme taslak olarak sona eklenir ve finalde temizlenir.
+    first_input.setProperty("text", "Mevcut")
+    vb._on_started()
+    vb._on_partial("canlı")
+    assert first_input.property("text") == "Mevcut canlı"
+    vb._on_final("son")
+    assert first_input.property("text") == "Mevcut son"
     assert search_input.property("text") == ""
     sheet.deleteLater()
     engine.deleteLater()
@@ -1095,7 +1103,18 @@ def test_project_viewmodel_tasks_and_stage_progress(qapp: QApplication, containe
     QThreadPool.globalInstance().waitForDone(2000)
     qapp.processEvents()
     assert pvm.selectedTasks[0]["is_done"]
-    assert pvm.selectedProject["progress"] == 100
+    assert pvm.selectedProject["progress"] == 0
+
+    active_stage = next(s for s in pvm.selectedStages if s["status"] == "ACTIVE")
+    pvm.completeStage(active_stage["id"])
+    QThreadPool.globalInstance().waitForDone(2000)
+    qapp.processEvents()
+    assert pvm.selectedProject["progress"] == 12
+    row_idx = next(
+        i for i in range(pvm.model.rowCount())
+        if pvm.model.data(pvm.model.index(i, 0), ProjectListModel.IdRole) == proj.id
+    )
+    assert pvm.model.data(pvm.model.index(row_idx, 0), ProjectListModel.ProgressRole) == 12
 
     pvm.deleteTask(t["id"])
     QThreadPool.globalInstance().waitForDone(2000)

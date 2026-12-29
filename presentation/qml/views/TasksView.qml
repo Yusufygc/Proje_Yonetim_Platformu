@@ -22,7 +22,8 @@ Item {
         sequence: "Space"
         enabled: tasksViewRoot.visible && taskViewModel && taskViewModel.selectedTaskId > 0
                  && !quickAddInput.hasTextFocus && !taskToolbar.hasSearchFocus
-                 && !taskDialog.visible && !navBridge.searchModalOpen
+                 && !(taskDialogViewModel && taskDialogViewModel.isDialogOpen)
+                 && !navBridge.searchModalOpen
         onActivated: taskViewModel.toggleTaskStatus(taskViewModel.selectedTaskId)
     }
 
@@ -210,6 +211,15 @@ Item {
                         dropPosition = ""
                     }
 
+                    function openContextMenu(taskId) {
+                        sharedTaskContextMenu.taskId = taskId
+                        sharedTaskContextMenu.popup()
+                    }
+
+                    TaskContextMenu {
+                        id: sharedTaskContextMenu
+                    }
+
                     Timer {
                         id: dragAutoScrollTimer
                         interval: 35
@@ -353,8 +363,15 @@ Item {
         }
     }
 
-    // Modal Görev Dialogu
-    TaskDialog {
-        id: taskDialog
+    // Modal Görev Dialogu (ilk açılışta tembel yüklenir)
+    Loader {
+        id: taskDialogLoader
+        objectName: "taskDialogLoader"
+        anchors.fill: parent
+        z: 999
+        active: taskDialogViewModel ? taskDialogViewModel.isDialogOpen : false
+        sourceComponent: Component {
+            TaskDialog { }
+        }
     }
 }

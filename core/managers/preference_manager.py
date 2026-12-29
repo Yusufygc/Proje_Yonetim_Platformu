@@ -125,3 +125,13 @@ class PreferenceManager:
         except (ValueError, TypeError):
             return 0
 
+    # ── Sesli Komut Modeli Tercihi ───────────────────────────────────────────
+
+    def save_speech_model(self, preset: str) -> None:
+        key = preset if preset in config.WHISPER_MODEL_PRESETS else config.DEFAULT_WHISPER_PRESET
+        self._settings.setValue("speech/model_preset", key)
+
+    def load_speech_model(self) -> str:
+        value = str(self._settings.value("speech/model_preset", config.DEFAULT_WHISPER_PRESET))
+        return value if value in config.WHISPER_MODEL_PRESETS else config.DEFAULT_WHISPER_PRESET
+

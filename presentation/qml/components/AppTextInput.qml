@@ -9,12 +9,14 @@ Column {
     property alias text: inputField.text
     property string placeholder: ""
     property bool isTextArea: false
+    property bool enterSubmits: true
     property bool readOnly: false
     property bool showVoiceInput: false
     property int inputHeight: isTextArea ? 80 : 38
     readonly property bool hasTextFocus: inputField.activeFocus
     readonly property string voiceOwnerId: "voice-" + Math.random().toString(36).slice(2)
     readonly property bool isVoiceCurrent: voiceBridge && (voiceBridge.isListening || voiceBridge.isProcessing) && voiceBridge.activeOwner === root.voiceOwnerId
+    readonly property string voiceStatusText: isVoiceCurrent ? voiceBridge.statusText : ""
     readonly property string voiceLiveText: isVoiceCurrent ? (voiceBridge.partialText || voiceBridge.statusText) : ""
 
     signal accepted()
@@ -109,26 +111,31 @@ Column {
                     }
                 }
 
-                Keys.onReturnPressed: function(event) {
-                    if (!root.isTextArea || (event.modifiers & Qt.ControlModifier)) {
-                        root.accepted();
-                        event.accepted = true;
+                function _handleReturnKey(event) {
+                    if (root.isTextArea && ((event.modifiers & Qt.ShiftModifier) || !root.enterSubmits)) {
+                        if (event.modifiers & Qt.ShiftModifier) {
+                            if (inputField.selectionStart !== inputField.selectionEnd) {
+                                inputField.remove(inputField.selectionStart, inputField.selectionEnd);
+                            }
+                            inputField.insert(inputField.cursorPosition, "\n");
+                            event.accepted = true;
+                        }
+                        return;
                     }
+                    root.accepted();
+                    event.accepted = true;
                 }
-                Keys.onEnterPressed: function(event) {
-                    if (!root.isTextArea || (event.modifiers & Qt.ControlModifier)) {
-                        root.accepted();
-                        event.accepted = true;
-                    }
-                }
+
+                Keys.onReturnPressed: function(event) { _handleReturnKey(event); }
+                Keys.onEnterPressed: function(event) { _handleReturnKey(event); }
 
                 Text {
                     anchors.fill: parent
                     verticalAlignment: root.isTextArea ? Text.AlignTop : Text.AlignVCenter
-                    text: root.voiceLiveText !== "" ? root.voiceLiveText : root.placeholder
+                    text: root.voiceStatusText !== "" ? root.voiceStatusText : root.placeholder
                     color: themeBridge.textMuted
                     font.pixelSize: 13
-                    font.italic: root.voiceLiveText !== ""
+                    font.italic: root.voiceStatusText !== ""
                     wrapMode: root.isTextArea ? Text.Wrap : Text.NoWrap
                     elide: root.isTextArea ? Text.ElideNone : Text.ElideRight
                     visible: !inputField.text && (!inputField.activeFocus || root.isVoiceCurrent)
@@ -165,7 +172,7 @@ Column {
     Row {
         width: parent.width
         spacing: 6
-        visible: inputField.text.length > 0 && root.voiceLiveText !== ""
+        visible: inputField.text.length > 0 && root.voiceStatusText !== ""
 
         Rectangle {
             width: 6
@@ -177,7 +184,7 @@ Column {
 
         Text {
             width: parent.width - 12
-            text: root.voiceLiveText
+            text: root.voiceStatusText
             color: themeBridge.textMuted
             font.pixelSize: 12
             font.italic: true

@@ -14,6 +14,7 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal diyalog dışı tıklamayı engeller */ }
     }
 
@@ -43,21 +44,27 @@ Rectangle {
         })
     }
 
+    Component.onCompleted: loadForm()
+
     Connections {
         target: ideaDialogViewModel
         function onDialogStateChanged() {
-            if (ideaDialogViewModel && ideaDialogViewModel.isDialogOpen) {
-                var init = ideaDialogViewModel.dialogInitialData
-                titleInput.text = init.title || ""
-                problemInput.text = init.problem || ""
-                solutionInput.text = init.solution || ""
-                targetUserInput.text = init.target_user || ""
-                notesInput.text = init.notes || ""
-                sourceLinkInput.text = init.source_link || ""
-                statusCombo.selectedValue = init.status || "RAW"
-                priorityCombo.selectedValue = init.priority || "MEDIUM"
-                titleInput.focusInput()
-            }
+            root.loadForm()
+        }
+    }
+
+    function loadForm() {
+        if (ideaDialogViewModel && ideaDialogViewModel.isDialogOpen) {
+            var init = ideaDialogViewModel.dialogInitialData
+            titleInput.text = init.title || ""
+            problemInput.text = init.problem || ""
+            solutionInput.text = init.solution || ""
+            targetUserInput.text = init.target_user || ""
+            notesInput.text = init.notes || ""
+            sourceLinkInput.text = init.source_link || ""
+            statusCombo.selectedValue = init.status || "RAW"
+            priorityCombo.selectedValue = init.priority || "MEDIUM"
+            titleInput.focusInput()
         }
     }
 

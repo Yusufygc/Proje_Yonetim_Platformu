@@ -277,3 +277,211 @@ def test_completed_chart_when_tab_selected_should_be_created(qml_app: QmlApp) ->
 
     assert loader.property("item") is not None
     assert qml_app.warnings == []
+
+
+def _find_all_items(item: QQuickItem, predicate: object) -> list[QQuickItem]:
+    found: list[QQuickItem] = []
+    if predicate(item):  # type: ignore[operator]
+        found.append(item)
+    for child in item.childItems():
+        found.extend(_find_all_items(child, predicate))
+    return found
+
+
+def test_project_subitem_dialogs_should_mount_outside_split_view_without_shrinking_detail_panel(
+    qml_app: QmlApp,
+) -> None:
+    project = qml_app.container.services.project.create_project("ModalYerlesim")
+    qml_app.go("projects")
+    pvm = qml_app.bridges["projectViewModel"]
+    pvm.loadProjects()  # type: ignore[attr-defined]
+    settle()
+    pvm.selectProject(project.id)  # type: ignore[attr-defined]
+    settle()
+
+    projects_view = qml_app.loader("projects").property("item")
+    panel = qml_app.find("projectDetailPanel")
+    assert projects_view is not None and panel is not None
+    split_content = panel.parentItem()
+    assert split_content is not None
+    initial_split_count = len(split_content.childItems())
+    initial_panel_width = panel.width()
+
+    for tab, dialog_name in ((2, "addDecisionDialog"), (3, "addNoteDialog"), (4, "addResourceDialog"), (5, "addOutputDialog")):
+        panel.setProperty("currentTab", tab)
+        settle()
+        qml_app.find(f"projectTabLoader_{tab}").property("item").addRequested.emit()  # type: ignore[union-attr]
+        settle()
+        dialog = qml_app.find(dialog_name)
+        assert dialog is not None and dialog.property("visible")
+        assert dialog.parentItem() is projects_view
+        assert len(split_content.childItems()) == initial_split_count
+        assert panel.width() == initial_panel_width
+        dialog.close()  # type: ignore[attr-defined]
+        settle()
+
+    assert qml_app.warnings == []
+
+
+def test_dialogs_when_enter_pressed_in_textarea_should_submit_and_shift_enter_should_insert_newline(
+    qml_app: QmlApp,
+) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    qml_app.window.requestActivate()
+    project = qml_app.container.services.project.create_project("EnterKayit")
+    pvm = qml_app.bridges["projectViewModel"]
+    subitems = qml_app.bridges["projectSubitemsViewModel"]
+    tvm = qml_app.bridges["taskViewModel"]
+    tdvm = qml_app.bridges["taskDialogViewModel"]
+    idvm = qml_app.bridges["ideaDialogViewModel"]
+
+    qml_app.go("projects")
+    pvm.loadProjects()  # type: ignore[attr-defined]
+    settle()
+    pvm.selectProject(project.id)  # type: ignore[attr-defined]
+    settle()
+    panel = qml_app.find("projectDetailPanel")
+    assert panel is not None
+
+    # ProjectNoteDialog: Shift+Enter -> newline, Enter -> save & close
+    panel.setProperty("currentTab", 3)
+    settle()
+    qml_app.find("projectTabLoader_3").property("item").addRequested.emit()  # type: ignore[union-attr]
+    settle()
+    note_dlg = qml_app.find("addNoteDialog")
+    assert note_dlg is not None
+    note_edits = _find_all_items(note_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    note_edits[0].setProperty("text", "Başlık")
+    note_edits[1].setProperty("text", "Satır1")
+    note_edits[1].setProperty("cursorPosition", 6)
+    note_edits[1].forceActiveFocus()
+    settle()
+    QTest.keyClick(qml_app.window, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    settle()
+    assert note_dlg.isVisible()
+    assert "\n" in note_edits[1].property("text")
+    QTest.keyClick(qml_app.window, Qt.Key.Key_Return)
+    settle()
+    assert not note_dlg.isVisible()
+    assert len(subitems.selectedNotes) == 1  # type: ignore[attr-defined]
+
+    # ProjectDecisionDialog: Enter in textarea -> save & close
+    panel.setProperty("currentTab", 2)
+    settle()
+    qml_app.find("projectTabLoader_2").property("item").addRequested.emit()  # type: ignore[union-attr]
+    settle()
+    dec_dlg = qml_app.find("addDecisionDialog")
+    assert dec_dlg is not None
+    dec_edits = _find_all_items(dec_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    dec_edits[0].setProperty("text", "Karar Başlığı")
+    dec_edits[1].setProperty("text", "Karar Metni")
+    dec_edits[1].forceActiveFocus()
+    settle()
+    QTest.keyClick(qml_app.window, Qt.Key.Key_Return)
+    settle()
+    assert not dec_dlg.isVisible()
+    assert len(subitems.selectedDecisions) == 1  # type: ignore[attr-defined]
+
+    # ProjectDialog: Enter in description textarea -> save & close
+    pvm.openCreateDialog()  # type: ignore[attr-defined]
+    settle()
+    proj_dlg = qml_app.find("projectDialogLoader").property("item")  # type: ignore[union-attr]
+    proj_edits = _find_all_items(proj_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    proj_edits[0].setProperty("text", "Enter Proje")
+    proj_edits[1].setProperty("text", "Açıklama")
+    proj_edits[1].forceActiveFocus()
+    settle()
+    QTest.keyClick(qml_app.window, Qt.Key.Key_Return)
+    settle()
+    assert not pvm.isDialogOpen  # type: ignore[attr-defined]
+
+    # TaskDialog: Enter in description textarea -> save & close
+    qml_app.go("tasks")
+    tvm.selectProject(project.id)  # type: ignore[attr-defined]
+    settle()
+    tdvm.openCreateDialog(0)  # type: ignore[attr-defined]
+    settle()
+    task_dlg = qml_app.find("taskDialogLoader").property("item")  # type: ignore[union-attr]
+    task_edits = _find_all_items(task_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    task_edits[0].setProperty("text", "Enter Görev")
+    task_edits[1].setProperty("text", "Açıklama")
+    task_edits[1].forceActiveFocus()
+    settle()
+    QTest.keyClick(qml_app.window, Qt.Key.Key_Return)
+    settle()
+    assert not tdvm.isDialogOpen  # type: ignore[attr-defined]
+
+    # IdeaDialog: Enter in problem textarea -> save & close
+    qml_app.go("ideas")
+    idvm.openCreateDialog()  # type: ignore[attr-defined]
+    settle()
+    idea_dlg = qml_app.find("ideaDialogLoader").property("item")  # type: ignore[union-attr]
+    idea_edits = _find_all_items(idea_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    idea_edits[0].setProperty("text", "Enter Fikir")
+    idea_edits[2].setProperty("text", "Problem")
+    idea_edits[2].forceActiveFocus()
+    settle()
+    QTest.keyClick(qml_app.window, Qt.Key.Key_Return)
+    settle()
+    assert not idvm.isDialogOpen  # type: ignore[attr-defined]
+    assert qml_app.warnings == []
+
+
+def test_sidebar_nav_list_should_not_steal_clicks_and_rapid_switch_should_skip_intermediate_pages(
+    qml_app: QmlApp,
+) -> None:
+    nav_list = qml_app.find("sidebarNavList")
+    assert nav_list is not None
+    assert nav_list.property("interactive") is False
+
+    nav = qml_app.bridges["navBridge"]
+    nav.navigateTo("projects")  # type: ignore[attr-defined]
+    nav.navigateTo("ideas")  # type: ignore[attr-defined]
+    nav.navigateTo("tasks")  # type: ignore[attr-defined]
+    settle()
+
+    assert qml_app.loader("tasks").property("item") is not None
+    assert qml_app.loader("projects").property("item") is None
+    assert qml_app.loader("ideas").property("item") is None
+    assert qml_app.warnings == []
+
+
+def test_task_and_idea_dialogs_should_load_lazily_and_fill_edit_form(qml_app: QmlApp) -> None:
+    project = qml_app.container.services.project.create_project("TembelDiyalog")
+    task = qml_app.container.services.task.create_task(project.id, "Kayıtlı Görev")
+    idea = qml_app.container.services.idea.create_idea("Kayıtlı Fikir")
+
+    qml_app.go("tasks")
+    qml_app.bridges["taskViewModel"].selectProject(project.id)  # type: ignore[attr-defined]
+    settle()
+    assert qml_app.find("taskDialogLoader").property("item") is None  # type: ignore[union-attr]
+
+    tdvm = qml_app.bridges["taskDialogViewModel"]
+    tdvm.openEditDialog(task.id)  # type: ignore[attr-defined]
+    settle()
+    task_dlg = qml_app.find("taskDialogLoader").property("item")  # type: ignore[union-attr]
+    assert task_dlg is not None
+    task_edits = _find_all_items(task_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    assert task_edits[0].property("text") == "Kayıtlı Görev"
+    tdvm.closeDialog()  # type: ignore[attr-defined]
+    settle()
+    assert qml_app.find("taskDialogLoader").property("item") is None  # type: ignore[union-attr]
+
+    qml_app.go("ideas")
+    qml_app.bridges["ideaViewModel"].loadIdeas()  # type: ignore[attr-defined]
+    settle()
+    assert qml_app.find("ideaDialogLoader").property("item") is None  # type: ignore[union-attr]
+
+    idvm = qml_app.bridges["ideaDialogViewModel"]
+    idvm.openEditDialog(idea.id)  # type: ignore[attr-defined]
+    settle()
+    idea_dlg = qml_app.find("ideaDialogLoader").property("item")  # type: ignore[union-attr]
+    assert idea_dlg is not None
+    idea_edits = _find_all_items(idea_dlg, lambda it: "TextEdit" in it.metaObject().className())
+    assert idea_edits[0].property("text") == "Kayıtlı Fikir"
+    idvm.closeDialog()  # type: ignore[attr-defined]
+    settle()
+    assert qml_app.find("ideaDialogLoader").property("item") is None  # type: ignore[union-attr]
+    assert qml_app.warnings == []

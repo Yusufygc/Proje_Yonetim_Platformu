@@ -82,6 +82,27 @@ def test_complete_stage_when_last_stage_done_should_complete_project(stack: dict
     assert refreshed.progress_percent == 100
 
 
+def test_complete_stage_when_progressed_step_by_step_should_update_progress_percent_each_time(
+    stack: dict[str, Any],
+) -> None:
+    from services.task_service import TaskService
+
+    project = stack["projects"].create_project("Aşama İlerleme")
+    tasks = TaskService(TaskRepository(stack["projects_repo"]._db), stack["projects"])
+
+    first = next(s for s in stack["stages"].get_stages(project.id) if s.status == StageStatus.ACTIVE.value)
+    stack["stages"].complete_stage(first.id)
+    assert stack["projects_repo"].get_by_id(project.id).progress_percent == 12
+
+    second = next(s for s in stack["stages"].get_stages(project.id) if s.status == StageStatus.ACTIVE.value)
+    stack["stages"].complete_stage(second.id)
+    assert stack["projects_repo"].get_by_id(project.id).progress_percent == 25
+
+    task = tasks.create_task(project.id, "Tamamlanan Görev")
+    tasks.update_task(task.id, status="DONE")
+    assert stack["projects_repo"].get_by_id(project.id).progress_percent == 25
+
+
 def test_stage_controller_when_business_error_should_emit_message_and_return_false(stack: dict[str, Any]) -> None:
     bus = EventBus()
     controller = StageController(stack["stages"], bus)
@@ -133,19 +154,31 @@ def test_speech_service_when_audio_is_silent_should_return_empty_without_calling
     assert fake.called is False
 
 
+def _speech_wave(seconds: float, rms: float = 0.05) -> np.ndarray:
+    """Konuşma bandında (300/700/1200 Hz harmonik) sentetik test sinyali üretir."""
+    t = np.arange(int(speech.SAMPLE_RATE * seconds), dtype=np.float32) / speech.SAMPLE_RATE
+    wave = (
+        np.sin(2.0 * np.pi * 300.0 * t)
+        + 0.6 * np.sin(2.0 * np.pi * 700.0 * t)
+        + 0.4 * np.sin(2.0 * np.pi * 1200.0 * t)
+    ).astype(np.float32)
+    current_rms = float(np.sqrt(np.mean(wave * wave)))
+    return np.ascontiguousarray(wave * (rms / current_rms), dtype=np.float32)
+
+
 def test_speech_service_when_transcribed_should_join_segments_and_strip_non_speech(tmp_path: Path) -> None:
     class FakeModel:
         def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
             return [
-                SimpleNamespace(text="[Müzik]"),
-                SimpleNamespace(text=" Merhaba dünya. "),
-                SimpleNamespace(text="(alkış)"),
-                SimpleNamespace(text="Görev eklendi."),
+                SimpleNamespace(text="[Müzik]", probability=0.9),
+                SimpleNamespace(text=" Merhaba dünya. ", probability=0.9),
+                SimpleNamespace(text="(alkış)", probability=0.9),
+                SimpleNamespace(text="Görev eklendi.", probability=0.9),
             ]
 
     service = speech.SpeechToTextService(tmp_path / "m.bin")
     service._model = FakeModel()
-    loud = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.1
+    loud = _speech_wave(1.0, rms=0.05)
     assert service.transcribe(loud) == "Merhaba dünya. Görev eklendi."
 
 
@@ -161,29 +194,75 @@ def test_speech_service_when_fallback_dir_has_model_should_resolve_it(tmp_path: 
 
 
 def test_compute_audio_ctx_when_duration_varies_should_bucket_or_use_full_window() -> None:
-    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 1) == 320
-    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 5) == 384
-    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 9) == 576
-    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 26) == 0
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 1) == 512
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 5) == 512
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 9) == 640
+    assert speech._compute_audio_ctx(speech.SAMPLE_RATE * 25) == 0
 
 
 def test_speech_service_when_fast_preview_should_forward_preview_params(tmp_path: Path) -> None:
-    captured: dict[str, Any] = {}
+    captured: list[dict[str, Any]] = []
 
     class FakeModel:
         def transcribe(self, _audio: Any, **kwargs: Any) -> list[Any]:
-            captured.update(kwargs)
-            return [SimpleNamespace(text="Merhaba")]
+            captured.append(dict(kwargs))
+            return [SimpleNamespace(text="Merhaba", probability=0.9)]
 
     service = speech.SpeechToTextService(tmp_path / "m.bin")
     service._model = FakeModel()
-    audio = np.ones(speech.SAMPLE_RATE * 2, dtype=np.float32) * 0.05
+    audio = _speech_wave(2.0, rms=0.05)
+
     assert service.transcribe(audio, fast_preview=True) == "Merhaba"
-    assert captured["single_segment"] is True
-    assert captured["temperature_inc"] == 0.0
-    assert captured["greedy"] == {"best_of": 1}
-    assert captured["audio_ctx"] == 320
-    assert "abort_callback" not in captured
+    assert service.transcribe(audio, fast_preview=False) == "Merhaba"
+
+    preview_params, final_params = captured
+    assert preview_params["audio_ctx"] == 512
+    assert preview_params["max_tokens"] == 96
+    assert preview_params["greedy"] == {"best_of": 1}
+    assert final_params["audio_ctx"] == 512
+    assert final_params["max_tokens"] == 128
+    assert final_params["greedy"] == {"best_of": 2}
+    for params in captured:
+        assert params["single_segment"] is False
+        assert params["temperature"] == 0.0
+        assert params["temperature_inc"] == 0.2
+        assert params["entropy_thold"] == 2.2
+        assert params["logprob_thold"] == -1.0
+        assert params["no_speech_thold"] == 0.6
+        assert params["extract_probability"] is True
+        assert "abort_callback" not in params
+
+
+def test_speech_service_when_switch_model_should_unload_and_update_target(tmp_path: Path) -> None:
+    first_path = tmp_path / "ggml-large-v3-turbo-q5_0.bin"
+    second_path = tmp_path / "ggml-small-q5_1.bin"
+    service = speech.SpeechToTextService(first_path, download_url="https://huggingface.co/a")
+    service._model = object()
+
+    service.switch_model(second_path, "https://huggingface.co/b")
+
+    assert service.is_loaded() is False
+    assert service._model_path == second_path
+    assert service._download_url == "https://huggingface.co/b"
+
+
+def test_speech_service_when_switch_model_during_inference_should_defer_without_blocking(tmp_path: Path) -> None:
+    first_path = tmp_path / "ggml-large-v3-turbo-q5_0.bin"
+    second_path = tmp_path / "ggml-small-q5_1.bin"
+    service = speech.SpeechToTextService(first_path, download_url="https://huggingface.co/a")
+
+    class FakeModel:
+        def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            service.switch_model(second_path, "https://huggingface.co/b")
+            return [SimpleNamespace(text="Merhaba", probability=0.9)]
+
+    service._model = FakeModel()
+    result = service.transcribe(_speech_wave(1.5, rms=0.05))
+
+    assert result == "Merhaba"
+    assert service.is_loaded() is False
+    assert service._model_path == second_path
+    assert service._download_url == "https://huggingface.co/b"
 
 
 def test_trim_silence_when_padded_with_silence_should_keep_speech_plus_margin() -> None:
@@ -200,14 +279,34 @@ def test_trim_silence_when_padded_with_silence_should_keep_speech_plus_margin() 
 def test_speech_service_when_low_energy_hallucination_should_be_filtered(tmp_path: Path) -> None:
     class FakeModel:
         def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
-            return [SimpleNamespace(text="Altyazı M.K.")]
+            return [SimpleNamespace(text="Teşekkür ederim.", probability=0.85)]
 
     service = speech.SpeechToTextService(tmp_path / "m.bin")
     service._model = FakeModel()
-    weak_noise = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.004
-    assert service.transcribe(weak_noise) == ""
-    clear_speech = np.ones(speech.SAMPLE_RATE, dtype=np.float32) * 0.05
-    assert service.transcribe(clear_speech) == "Altyazı M.K."
+    weak_speech = _speech_wave(1.0, rms=0.004)
+    assert service.transcribe(weak_speech) == ""
+    clear_speech = _speech_wave(1.0, rms=0.05)
+    assert service.transcribe(clear_speech) == "Teşekkür ederim."
+
+
+def test_speech_service_when_hallucination_or_low_probability_should_be_filtered(tmp_path: Path) -> None:
+    class FakeModel:
+        def __init__(self, segments: list[Any]) -> None:
+            self._segments = segments
+
+        def transcribe(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            return self._segments
+
+    service = speech.SpeechToTextService(tmp_path / "m.bin")
+    clear = _speech_wave(1.0, rms=0.05)
+
+    service._model = FakeModel([
+        SimpleNamespace(text="Altyazı M.K.", probability=0.92),
+        SimpleNamespace(text="Abone olmayı unutmayın", probability=0.95),
+        SimpleNamespace(text="anlamsız mırıltı", probability=0.20),
+        SimpleNamespace(text="Yeni görev ekle", probability=0.88),
+    ])
+    assert service.transcribe(clear) == "Yeni görev ekle"
 
 
 class _FakeResponse(io.BytesIO):

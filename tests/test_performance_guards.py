@@ -184,6 +184,11 @@ def test_recalculate_progress_when_project_has_tasks_should_not_load_them(
     container.services.task.create_task(project.id, "Biten", status="DONE")
     container.services.task.create_task(project.id, "Bekleyen")
 
+    for _ in range(4):
+        stages = container.services.stage.get_stages(project.id)
+        active = next(s for s in stages if s.status == "ACTIVE")
+        container.services.stage.complete_stage(active.id)
+
     def _forbidden(*_args: object) -> None:
         raise AssertionError("görevlerin tamamı yüklenmemeli")
 

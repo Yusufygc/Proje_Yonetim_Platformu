@@ -37,6 +37,7 @@ class SettingsViewModel(QObject):
     themeChanged = Signal()
     fontChanged = Signal()
     languageChanged = Signal()
+    speechModelChanged = Signal()
 
     def __init__(self, container: DIContainer, parent: Optional[QObject] = None) -> None:
         super().__init__(parent=parent)
@@ -49,6 +50,7 @@ class SettingsViewModel(QObject):
 
         self._active_package: str = self._resolve_current_package()
         self._font_family: str = self._prefs.load_font_family() or FontFamily.UI
+        self._speech_model: str = self._prefs.load_speech_model()
 
         self._connect_signals()
 
@@ -116,6 +118,22 @@ class SettingsViewModel(QObject):
             self.languageChanged.emit()
 
     @Slot(str)
+    def setSpeechModel(self, preset: str) -> None:
+        if preset not in config.WHISPER_MODEL_PRESETS or preset == self._speech_model:
+            return
+        self._speech_model = preset
+        self._prefs.save_speech_model(preset)
+        model_path, download_url, _ = config.resolve_whisper_preset(preset)
+        self._container.speech_service.switch_model(model_path, download_url)
+        self.speechModelChanged.emit()
+        if self._event_bus:
+            self._event_bus.publish(
+                "toast.show",
+                message=tr("settings_voice_model_changed_toast", "Ses modeli tercihi güncellendi."),
+                type_="info",
+            )
+
+    @Slot(str)
     def exportToJson(self, target_path: str = "") -> None:
         path = target_path or self.getDefaultExportPath()
         self._controller.export_to_json(path)
@@ -166,6 +184,10 @@ class SettingsViewModel(QObject):
     @Property(str, notify=languageChanged)
     def currentLanguage(self) -> str:
         return self._strings.current_language
+
+    @Property(str, notify=speechModelChanged)
+    def speechModel(self) -> str:
+        return self._speech_model
 
     @Property(str, constant=True)
     def appName(self) -> str:

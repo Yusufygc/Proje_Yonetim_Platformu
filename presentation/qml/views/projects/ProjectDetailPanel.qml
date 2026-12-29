@@ -17,7 +17,7 @@ AppCard {
 
     signal deleteRequested(int projectId, string projectTitle)
 
-    readonly property Item dialogHost: detailRoot.parent && detailRoot.parent.parent ? detailRoot.parent.parent : detailRoot
+    property Item dialogHost: detailRoot
     // Sekmeler ilk ziyarette oluşturulur, sonra yalnızca görünürlükleri değişir.
     property var visitedTabs: ({ 0: true })
 

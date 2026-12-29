@@ -63,12 +63,33 @@ FONTS_DIR = RESOURCES_DIR / "fonts"
 # geliştirici ortamı için resources/models/ ikincil arama yolu olarak desteklenir.
 SPEECH_MODELS_DIR = DATA_DIR / "models"
 LEGACY_RESOURCES_MODELS_DIR = RESOURCES_DIR / "models"
-WHISPER_MODEL_NAME = "large-v3-turbo-q5_0"
-WHISPER_MODEL_FILENAME = f"ggml-{WHISPER_MODEL_NAME}.bin"
-WHISPER_MODEL_URL = (
-    f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{WHISPER_MODEL_FILENAME}"
-)
+_HF_WHISPER_BASE_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
+WHISPER_MODEL_PRESETS: dict[str, dict[str, object]] = {
+    "fast": {
+        "name": "small-q5_1",
+        "filename": "ggml-small-q5_1.bin",
+        "url": f"{_HF_WHISPER_BASE_URL}/ggml-small-q5_1.bin",
+        "size_mb": 181,
+    },
+    "accurate": {
+        "name": "large-v3-turbo-q5_0",
+        "filename": "ggml-large-v3-turbo-q5_0.bin",
+        "url": f"{_HF_WHISPER_BASE_URL}/ggml-large-v3-turbo-q5_0.bin",
+        "size_mb": 547,
+    },
+}
+DEFAULT_WHISPER_PRESET = "accurate"
+WHISPER_MODEL_NAME = str(WHISPER_MODEL_PRESETS[DEFAULT_WHISPER_PRESET]["name"])
+WHISPER_MODEL_FILENAME = str(WHISPER_MODEL_PRESETS[DEFAULT_WHISPER_PRESET]["filename"])
+WHISPER_MODEL_URL = str(WHISPER_MODEL_PRESETS[DEFAULT_WHISPER_PRESET]["url"])
 WHISPER_MODEL_PATH = SPEECH_MODELS_DIR / WHISPER_MODEL_FILENAME
+
+
+def resolve_whisper_preset(preset: str) -> tuple[Path, str, int]:
+    """Seçili ses modeli ön ayarının yerel dosya yolunu, indirme URL'sini ve boyutunu (MB) döndürür."""
+    key = preset if preset in WHISPER_MODEL_PRESETS else DEFAULT_WHISPER_PRESET
+    meta = WHISPER_MODEL_PRESETS[key]
+    return SPEECH_MODELS_DIR / str(meta["filename"]), str(meta["url"]), int(str(meta["size_mb"]))
 
 # --- Veritabanı ---
 DATABASE_URL = f"sqlite:///{DATABASE_PATH}"

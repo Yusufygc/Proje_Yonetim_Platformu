@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import "../components"
+import "settings"
 
 ScrollView {
     id: settingsViewRoot
@@ -256,7 +257,12 @@ ScrollView {
             }
         }
 
-        // ── 4. Veri Yönetimi ───────────────────────────────────
+        // ── 4. Sesli Komut (Dikte) ───────────────────────────────────────────
+        VoiceSettingsCard {
+            width: parent.width - 48
+        }
+
+        // ── 5. Veri Yönetimi ───────────────────────────────────
         AppCard {
             width: parent.width - 48
             height: 110

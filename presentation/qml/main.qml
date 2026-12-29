@@ -60,7 +60,14 @@ ApplicationWindow {
         markVisited(activePage)
     }
 
-    onActivePageChanged: markVisited(activePage)
+    onActivePageChanged: {
+        if (voiceBridge && voiceBridge.isListening) {
+            voiceBridge.stopListening();
+        }
+        if (visitedPages[activePage] !== true) {
+            Qt.callLater(function() { appWindow.markVisited(appWindow.activePage); });
+        }
+    }
     Component.onCompleted: markVisited(activePage)
 
     Connections {

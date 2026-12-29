@@ -12,7 +12,7 @@ Rectangle {
     readonly property int topRowHeight: 48
 
     width: ownerList ? (ownerList.width - 14) : 400
-    height: topRowHeight + (checklistPanel.visible ? checklistPanel.height + 6 : 0)
+    height: topRowHeight + (checklistPanelLoader.visible ? checklistPanelLoader.height + 6 : 0)
     radius: Theme.radius.small
 
     property bool isSelected: taskViewModel ? taskViewModel.selectedTaskId === model.taskId : false
@@ -155,8 +155,8 @@ Rectangle {
                     taskViewModel.selectTask(model.taskId)
                     if (mouse.button === Qt.LeftButton && model.checklistTotal > 0) {
                         taskViewModel.taskModel.toggleChecklistExpanded(model.taskId)
-                    } else if (mouse.button === Qt.RightButton) {
-                        contextMenu.popup()
+                    } else if (mouse.button === Qt.RightButton && root.ownerList) {
+                        root.ownerList.openContextMenu(model.taskId)
                     }
                 }
             }
@@ -391,24 +391,26 @@ Rectangle {
         }
     }
 
-    // Açılır Checklist Alt Paneli
-    TaskChecklistPanel {
-        id: checklistPanel
-        taskId: model.taskId
-        level: model.level
-        checklistTotal: model.checklistTotal
-        isChecklistExpanded: model.isChecklistExpanded
-        checklistItems: model.checklistItems
+    // Açılır Checklist Alt Paneli (yalnızca açıldığında tembel oluşturulur)
+    Loader {
+        id: checklistPanelLoader
+        active: model.checklistTotal > 0 && model.isChecklistExpanded
+        visible: active
+        height: active && item ? item.height : 0
         anchors.top: topRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 42 + (model.level * 22)
         anchors.rightMargin: 16
-    }
-
-    // Sağ Tık Menüsü
-    TaskContextMenu {
-        id: contextMenu
-        taskId: model.taskId
+        sourceComponent: Component {
+            TaskChecklistPanel {
+                width: checklistPanelLoader.width
+                taskId: model.taskId
+                level: model.level
+                checklistTotal: model.checklistTotal
+                isChecklistExpanded: model.isChecklistExpanded
+                checklistItems: model.checklistItems
+            }
+        }
     }
 }

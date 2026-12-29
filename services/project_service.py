@@ -162,6 +162,11 @@ class ProjectService:
         self._validate_optional_fields(kwargs)
         if kwargs.get("status") == ProjectStatus.BLOCKED.value:
             kwargs["health"] = ProjectHealth.BLOCKED.value
+        if "status" in kwargs and project.manual_progress_percent is None:
+            if kwargs["status"] == ProjectStatus.COMPLETED.value:
+                kwargs.setdefault("progress_percent", 100)
+            elif self._stage_service is not None:
+                kwargs.setdefault("progress_percent", self._stage_service.get_completion_percent(project_id))
         for key, value in kwargs.items():
             setattr(project, key, value)
         updated = self._repo.update(project)
@@ -215,7 +220,7 @@ class ProjectService:
         self._repo.reorder(ordered_ids)
 
     def recalculate_progress(self, project_id: int) -> Project:
-        """Görev tamamlanma oranından proje ilerlemesini günceller."""
+        """Süreç aşamalarının tamamlanma oranından proje ilerlemesini günceller."""
         project = self.get_project(project_id)
         if project.manual_progress_percent is not None:
             project.progress_percent = project.manual_progress_percent
@@ -223,11 +228,7 @@ class ProjectService:
         if project.status == ProjectStatus.COMPLETED.value:
             project.progress_percent = 100
             return self._repo.update(project)
-        if self._task_repo is None:
-            return project
-        if self._task_repo.has_tasks(project_id):
-            project.progress_percent = self._task_repo.calculate_progress_percent(project_id)
-        elif self._stage_service is not None:
+        if self._stage_service is not None:
             project.progress_percent = self._stage_service.get_completion_percent(project_id)
         else:
             project.progress_percent = 0

@@ -170,6 +170,7 @@ Item {
 
                 // Sağ Proje Detay Paneli
                 ProjectDetailPanel {
+                    dialogHost: projectsViewRoot
                     SplitView.fillWidth: true
                     SplitView.minimumWidth: 420
                     SplitView.fillHeight: true

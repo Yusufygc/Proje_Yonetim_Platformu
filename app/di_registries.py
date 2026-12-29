@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from controllers.task_controller import TaskController
     from controllers.update_controller import UpdateController
     from core.events.event_bus import EventBus
+    from core.managers.preference_manager import PreferenceManager
     from infrastructure.database.db_manager import DatabaseManager
     from infrastructure.repositories.activity_log_repository import ActivityLogRepository
     from infrastructure.repositories.attachment_repository import AttachmentRepository
@@ -131,9 +132,15 @@ class RepositoryRegistry:
 class ServiceRegistry:
     """İş kuralı katmanı fabrikaları; repository registry üzerinden beslenir."""
 
-    def __init__(self, repos: RepositoryRegistry, db: DatabaseManager) -> None:
+    def __init__(
+        self,
+        repos: RepositoryRegistry,
+        db: DatabaseManager,
+        prefs: PreferenceManager | None = None,
+    ) -> None:
         self._repos = repos
         self._db = db
+        self._prefs = prefs
 
     @cached_property
     def stage(self) -> StageService:
@@ -224,16 +231,14 @@ class ServiceRegistry:
 
     @cached_property
     def speech_to_text(self) -> SpeechToTextService:
-        from app.config import (
-            LEGACY_RESOURCES_MODELS_DIR,
-            WHISPER_MODEL_PATH,
-            WHISPER_MODEL_URL,
-        )
+        from app import config
         from services.speech.speech_to_text_service import SpeechToTextService
+        preset = self._prefs.load_speech_model() if self._prefs is not None else config.DEFAULT_WHISPER_PRESET
+        model_path, download_url, _ = config.resolve_whisper_preset(preset)
         return SpeechToTextService(
-            model_path=WHISPER_MODEL_PATH,
-            fallback_dirs=(LEGACY_RESOURCES_MODELS_DIR,),
-            download_url=WHISPER_MODEL_URL,
+            model_path=model_path,
+            fallback_dirs=(config.LEGACY_RESOURCES_MODELS_DIR,),
+            download_url=download_url,
             language="tr",
         )
 

@@ -34,18 +34,27 @@ Rectangle {
     }
 
     function submitDecision() {
-        if (decisionTitleInput.text.trim() && decisionTextInput.text.trim()) {
-            var st = decisionStatusCombo.selectedValue || "ACCEPTED";
-            if (root.editId !== 0)
-                projectSubitemsViewModel.updateDecision(root.editId, decisionTitleInput.text, decisionTextInput.text, st);
-            else
-                projectSubitemsViewModel.createDecision(decisionTitleInput.text.trim(), decisionTextInput.text.trim(), st);
-            root.close();
+        var title = decisionTitleInput.text.trim();
+        var decision = decisionTextInput.text.trim();
+        if (!title) {
+            decisionTitleInput.focusInput();
+            return;
         }
+        if (!decision) {
+            decisionTextInput.focusInput();
+            return;
+        }
+        var st = decisionStatusCombo.selectedValue || "ACCEPTED";
+        if (root.editId !== 0)
+            projectSubitemsViewModel.updateDecision(root.editId, title, decision, st);
+        else
+            projectSubitemsViewModel.createDecision(title, decision, st);
+        root.close();
     }
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal dışı tıklamayı engeller */ }
     }
 

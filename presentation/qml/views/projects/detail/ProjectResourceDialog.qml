@@ -34,18 +34,27 @@ Rectangle {
     }
 
     function submitResource() {
-        if (resourceTitleInput.text.trim() && resourceUrlInput.text.trim()) {
-            var rType = resourceTypeCombo.selectedValue || "DOCUMENT";
-            if (root.editId !== 0)
-                projectSubitemsViewModel.updateResource(root.editId, resourceTitleInput.text, resourceUrlInput.text, rType);
-            else
-                projectSubitemsViewModel.createResource(resourceTitleInput.text.trim(), resourceUrlInput.text.trim(), rType);
-            root.close();
+        var title = resourceTitleInput.text.trim();
+        var url = resourceUrlInput.text.trim();
+        if (!title) {
+            resourceTitleInput.focusInput();
+            return;
         }
+        if (!url) {
+            resourceUrlInput.focusInput();
+            return;
+        }
+        var rType = resourceTypeCombo.selectedValue || "DOCUMENT";
+        if (root.editId !== 0)
+            projectSubitemsViewModel.updateResource(root.editId, title, url, rType);
+        else
+            projectSubitemsViewModel.createResource(title, url, rType);
+        root.close();
     }
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal dışı tıklamayı engeller */ }
     }
 

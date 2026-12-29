@@ -126,7 +126,7 @@ def test_task_done_sets_completed_at_and_updates_project_progress(service_stack)
     project = service_stack["project_service"].get_project(project.id)
 
     assert updated.completed_at is not None
-    assert project.progress_percent == 100
+    assert project.progress_percent == 0
 
 
 def test_checklist_completion_contributes_to_project_progress(service_stack):
@@ -138,7 +138,7 @@ def test_checklist_completion_contributes_to_project_progress(service_stack):
     service_stack["task_service"].toggle_checklist_item(first.id)
     project = service_stack["project_service"].get_project(project.id)
 
-    assert project.progress_percent == 50
+    assert project.progress_percent == 0
 
 
 def test_export_uses_existing_idea_fields(service_stack, tmp_path):
@@ -297,7 +297,7 @@ def test_hierarchy_rollup_sets_parent_status_and_project_progress(service_stack)
     updated_project = service_stack["project_service"].get_project(project.id)
 
     assert updated_parent.status == TaskStatus.IN_PROGRESS.value
-    assert updated_project.progress_percent == 100
+    assert updated_project.progress_percent == 0
 
     service_stack["task_service"].update_task(child.id, status=TaskStatus.TODO.value)
     reopened_parent = service_stack["task_service"].get_task(parent.id)

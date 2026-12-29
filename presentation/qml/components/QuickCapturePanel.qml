@@ -72,6 +72,12 @@ ColumnLayout {
         }
     }
 
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: root.visible && !captureInput.hasTextFocus
+        onActivated: root.submit()
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: 10

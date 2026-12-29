@@ -29,14 +29,18 @@ Rectangle {
     }
 
     function submitOutput() {
-        if (outputTitleInput.text.trim()) {
-            projectSubitemsViewModel.addOutput(outputTitleInput.text.trim(), outputPathInput.text.trim());
-            root.close();
+        var title = outputTitleInput.text.trim();
+        if (!title) {
+            outputTitleInput.focusInput();
+            return;
         }
+        projectSubitemsViewModel.addOutput(title, outputPathInput.text.trim());
+        root.close();
     }
 
     MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: { /* modal dışı tıklamayı engeller */ }
     }
 
